@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{cspSource}} 'unsafe-inline'; script-src 'nonce-{{nonce}}' {{cspSource}}; img-src {{cspSource}} data:;">
+    <link rel="stylesheet" href="{{styleUri}}">
+    <title>Timeline</title>
+</head>
+<body>
+    <div id="app">
+        <header id="toolbar">
+            <div class="toolbar-info">
+                <span id="data-title">Timeline</span>
+                <span id="data-source"></span>
+            </div>
+            <div id="toolbar-actions">
+                <button id="zoom-selection" type="button" title="Zoom the timeline to the selected time range" aria-label="Zoom to selection">Zoom to selection</button>
+                <button id="zoom-out" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+                <button id="zoom-in" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+                <button id="zoom-fit" type="button" title="Fit the whole trace in view" aria-label="Fit">Fit</button>
+                <button id="clear-selection" type="button" title="Clear the selected time range" aria-label="Clear selection">Clear</button>
+            </div>
+        </header>
+        <div id="notice" hidden role="status"></div>
+        <main id="content">
+            <section id="timeline-pane" aria-label="Timeline">
+                <canvas id="timeline-canvas" tabindex="0" role="img" aria-label="Timeline lanes. Drag to draw a time range, drag the box to slide it, double-click the box to zoom."></canvas>
+            </section>
+            <aside id="points-pane" aria-label="Data points">
+                <div id="points-header"></div>
+                <ul id="points-list"></ul>
+            </aside>
+        </main>
+        <section id="overview-pane" aria-label="Timeline overview">
+            <canvas id="overview-canvas" tabindex="0" role="img" aria-label="Timeline overview. Drag to draw a time range, drag the box to slide it."></canvas>
+        </section>
+        <footer id="hint">Drag to draw a time range · Drag the box to slide it · Double-click the box to zoom · Esc to clear</footer>
+    </div>
+    <script type="module" nonce="{{nonce}}" src="{{scriptUri}}"></script>
+</body>
+</html>

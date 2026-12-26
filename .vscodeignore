@@ -2,6 +2,7 @@
 .vscode-test/**
 src/**
 coverage/**
+out/test/**
 scripts/**
 .gitignore
 .yarnrc

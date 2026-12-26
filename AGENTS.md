@@ -1,14 +1,14 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in the vscode-maplibre-viewer repository.
+Instructions for AI coding agents working in the vscode-timeline repository.
 Keywords: **MUST** = hard requirement, **SHOULD** = strong recommendation, **MAY** = optional.
 
 ## Project purpose
 
-This extension is designed to run fully offline. End users **MUST** be able to install it and view local GeoJSON/geospatial files without any internet connection. Treat offline operation as a first-class requirement when making any change:
+This extension is designed to run fully offline. End users **MUST** be able to install it and use its core features without any internet connection. Treat offline operation as a first-class requirement when making any change:
 
-- **MUST NOT** introduce a runtime dependency on a remote service for core viewing/navigation features (loading local files, rendering basemaps, toggling overlays, bookmarks, coordinate parsing).
-- **SHOULD** gate any optional network-dependent feature (geocoding, remote tile sources) behind an explicit opt-in, with graceful no-op/feedback when the network is unavailable.
+- **MUST NOT** introduce a runtime dependency on a remote service for core features.
+- **SHOULD** gate any optional network-dependent feature behind an explicit opt-in, with graceful no-op/feedback when the network is unavailable.
 - **MUST NOT** fetch scripts, styles, or data from a CDN at runtime. Bundle assets at build/install time instead.
 
 ## Hard rules
@@ -42,15 +42,15 @@ Whenever the version in [`package.json`](package.json:6) is bumped, the LLM **MU
 
 ## UI / configuration synchronization
 
-When an end user mutates any persisted or in-memory configuration (settings, basemap selection, overlay visibility, bookmarks, layer properties, or any other state), you **MUST** update every UI element that depends on it so none shows stale data. Affected surfaces:
+When an end user mutates any persisted or in-memory configuration (settings, view state, selection, filters, or any other state), you **MUST** update every UI element that depends on it so none shows stale data. Affected surfaces:
 
-- The map webview (sidebar `MapViewProvider` and editor panel `MapEditorProvider`)
-- Tree views (bookmarks, layers/basemaps)
+- The webview / editor panel
+- Tree views
 - Status bar items
 - Command/UI context keys (enable/disable states, menu visibility)
 - Custom views registered via the extension API
 
-Wire every configuration mutation through the existing controller/provider mechanisms — `MapWebviewController` message dispatch, `TreeDataProvider` refresh events, `onDidChangeActiveBasemap` and similar emitters — so dependent views re-render automatically. **MUST** add or update unit/integration tests asserting the affected UI reflects the new value after the mutation.
+Wire every configuration mutation through the existing controller/provider mechanisms — message dispatch, `TreeDataProvider` refresh events, and similar emitters — so dependent views re-render automatically. **MUST** add or update unit/integration tests asserting the affected UI reflects the new value after the mutation.
 
 ## Code style
 
@@ -62,10 +62,10 @@ Wire every configuration mutation through the existing controller/provider mecha
 
 ```typescript
 // Forbidden
-if (!map) return;
+if (!state) return;
 
 // Required
-if (!map) {
+if (!state) {
     return;
 }
 ```
@@ -108,7 +108,7 @@ npm run package             # Package extension as .vsix (approval required)
 
 ## Environment
 
-- Node.js 18+ (LTS recommended)
+- Node.js 20.19+ (Node.js 22 LTS recommended)
 - VS Code 1.110.0+ (extension engine requirement)
 - Install: `npm install`
 - Develop: F5 in VS Code to launch Extension Development Host
@@ -116,48 +116,10 @@ npm run package             # Package extension as .vsix (approval required)
 ## Architecture
 
 - **Entry point**: [`src/extension.ts`](src/extension.ts) — activation, command registration, API export.
-- **Webview pattern**: [`MapWebviewController`](src/map/mapWebviewController.ts) base class, extended by `MapViewProvider` (sidebar) and `MapEditorProvider` (editor panel).
-- **Tree providers**: implement `vscode.TreeDataProvider<T>` for bookmarks and layers.
-- **Services**: stateless utility modules in `src/services/` (coordinate parsing, geocoding, API).
-- **Adapters**: `FileToGeoJsonAdapter` interface for pluggable file format support.
-
-### Key files
-
-- [`src/services/api.ts`](src/services/api.ts:58) — public API interface for external extensions.
-- [`src/services/coordinateParser.ts`](src/services/coordinateParser.ts:106) — core coordinate parsing logic.
-- [`src/layers/layerTreeProvider.ts`](src/layers/layerTreeProvider.ts:12) — layer and basemap management.
-
-## Project structure
-
-```
-src/
-├── extension.ts              # Entry point, command registration, API export
-├── extensionUtils.ts         # Shared UI utilities (confirmations, state)
-├── adapters/
-│   └── geojsonAdapter.ts     # Built-in GeoJSON file adapter
-├── bookmarks/
-│   ├── bookmarkManager.ts    # Bookmark CRUD with globalState persistence
-│   ├── bookmarkTreeProvider.ts # Tree view for bookmarks
-│   └── bookmarkTypes.ts      # Type definitions
-├── layers/
-│   ├── layerTreeProvider.ts  # Tree view for basemaps/overlays
-│   └── layerTypes.ts         # BaseMapStyle, OverlayLayer types
-├── map/
-│   ├── mapViewProvider.ts    # Sidebar webview (WebviewViewProvider)
-│   ├── mapEditorProvider.ts  # Editor panel webview
-│   └── mapWebviewController.ts # Shared webview logic base class
-└── test/
-    ├── unit/                 # Fast unit tests (coordinate parsing, API protocol)
-    ├── integration/          # VS Code integration tests
-    └── testUtils/            # MockWebview, TestableMapWebviewController, factories
-resources/
-├── map-view.html             # Webview HTML template
-├── scripts/
-│   ├── main.js               # Message handler (extension ↔ webview)
-│   ├── test-api.js           # window.__test API for UI verification in tests
-│   └── ...                   # map-core.js, map-overlays.js, etc.
-└── maplibre-gl/              # MapLibre GL JS assets
-```
+- **Webview pattern**: base controller extended by sidebar and editor panel providers.
+- **Tree providers**: implement `vscode.TreeDataProvider<T>`.
+- **Services**: stateless utility modules in `src/services/`.
+- **Adapters**: pluggable format adapter interfaces.
 
 ## Testing
 
@@ -165,15 +127,15 @@ resources/
 - Unit tests live in `src/test/unit/*.test.ts`; run with `npm run test`.
 - Integration tests live in `src/test/integration/*.test.ts`; run with `npm run test:vscode`.
 - Test config: `.vscode-test.mjs` defines test file patterns.
-- Test utilities in `src/test/testUtils/`: `MockWebview`, `TestableMapWebviewController`, factories.
-- Import paths in tests: relative `../../services/...`.
+- Test utilities in `src/test/testUtils/`.
+- Import paths in tests: relative paths.
 
 ### Output channel monitoring (REQUIRED for `npm run test:vscode`)
 
-- **ALWAYS** run `npm run test:vscode` in a mode where the extension-host output is captured while the tests run (not just the final pass/fail summary), and **ALWAYS** monitor the MapLibre output channel (and console output) during the run.
-- If any errors, warnings, or stack traces related to the MapLibre extension appear in the output channel while tests run — even when all tests pass — **MUST** record them and **MUST** fix their root cause in the source before declaring the task complete. A passing test suite with errors in the output channel is still a failure condition.
+- **ALWAYS** run `npm run test:vscode` in a mode where the extension-host output is captured while the tests run (not just the final pass/fail summary), and **ALWAYS** monitor the extension output channel (and console output) during the run.
+- If any errors, warnings, or stack traces related to the extension appear in the output channel while tests run — even when all tests pass — **MUST** record them and **MUST** fix their root cause in the source before declaring the task complete. A passing test suite with errors in the output channel is still a failure condition.
 - To capture output during the run, execute the tests as a background/monitored process (e.g., a background process monitor) and inspect the streamed output, or grep the full captured log for `Error`, `WARN`, and stack traces referencing this extension.
-- Note: webview (MapLibre GL, browser-side) console messages do **not** appear in the terminal output of headless test runs. When webview-side errors must be verified, route them to the extension host (e.g., via a postMessage forward or `__testQuery`) so they show up in the output channel.
+- Note: webview (browser-side) console messages do **not** appear in the terminal output of headless test runs. When webview-side errors must be verified, route them to the extension host (e.g., via a postMessage forward) so they show up in the output channel.
 
 ### Test structure
 
@@ -183,69 +145,4 @@ suite('Test Suite Name', () => {
         assert.strictEqual(actual, expected);
     });
 });
-```
-
-### __testQuery protocol (webview UI verification)
-
-The extension exposes `window.__test` in the webview (`resources/scripts/test-api.js`) so tests can inspect internal map renderer state without `console.log` in production code. Tests query it via `__testQuery`/`__testResponse` messages.
-
-**Webview-side methods** (callable from tests):
-
-- `getOverlayLayers()` — tracked overlay layer objects
-- `getMapSources()` — all MapLibre sources currently on the map
-- `getLayerVisibility(layerId)` — visibility per sub-layer (`{ circles, lines, fills }`)
-- `getOverlaySource(layerId)` — source info with `exists` flag
-- `isOverlayLayerOnMap(layerId)` — full map-renderer state check
-- `getAllOverlayState()` — comprehensive dump of all overlay state
-- `getViewState()` — actual map view state (`{ center: { latitude, longitude }, zoom, bearing, pitch }`); prefer this over asserting on outgoing `flyToBookmark`/navigation messages when verifying view changes
-- `isErrorOverlayVisible()` — whether the map load error overlay is showing
-- `isAvailable()` — sanity check that the API loaded
-
-**Extension-side** (integration tests):
-
-- `MapWebviewController.queryWebview(method, args?, timeoutMs?)` — returns a Promise resolving to the webview-side method result. Works with real webviews in `npm run test:vscode`.
-
-**Unit test support** (`MockWebview`):
-
-- `mockWebview.onTestQuery(method, handler)` — registers a handler that auto-responds to `__testQuery` messages for the given method, enabling full round-trip unit tests without a real webview.
-
-```typescript
-// Unit test example: verify overlay toggle
-mockWebview.onTestQuery('getLayerVisibility', (args) => {
-    const layerId = args[0] as string;
-    return { circles: visibility[layerId], lines: visibility[layerId], fills: visibility[layerId] };
-});
-
-await controller.updateOverlayLayers([{ id: 'test', visible: true, ... }]);
-const state = await controller.queryWebview('getLayerVisibility', ['test']);
-assert.strictEqual((state as any).circles, 'visible');
-
-await layerTreeProvider.toggleLayerVisibility('test');
-const after = await controller.queryWebview('getLayerVisibility', ['test']);
-assert.strictEqual((after as any).circles, 'none');
-```
-
-**Wiring the mock for round-trip queries** — when a test uses `MockWebview` with `TestableMapWebviewController` and calls `queryWebview`, the mock's incoming messages must be routed through the controller (as the real provider wiring does), otherwise `__testResponse` messages never reach it and the query times out:
-
-```typescript
-mockWebview.onTestQuery('getViewState', () => simulatedMapState);
-mockWebview.onDidReceiveMessage((message) => {
-    void controller.testHandleWebviewMessage(message);
-});
-const state = await controller.queryWebview('getViewState');
-```
-
-## Extension API
-
-The extension exports `MapLibreViewerAPI` enabling other extensions to:
-
-- Register custom basemaps via `registerBasemap(provider)`
-- Register file adapters via `registerFileToGeoJsonAdapter(adapter)`
-- Listen to basemap changes via `onDidChangeActiveBasemap`
-
-Access:
-
-```typescript
-const ext = vscode.extensions.getExtension<MapLibreViewerAPI>('christofferlind.vscode-maplibre-viewer');
-const api = ext?.exports;
 ```

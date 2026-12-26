@@ -1,0 +1,95 @@
+{
+  "name": "vscode-timeline",
+  "displayName": "Timeline",
+  "description": "Offline timeline view for inspecting time-based data from your editor selection.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onView:vscodeTimeline.timelineView"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "vscodeTimeline",
+          "title": "Timeline",
+          "icon": "resources/timeline-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "vscodeTimeline": [
+        {
+          "type": "webview",
+          "id": "vscodeTimeline.timelineView",
+          "name": "Timeline"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "vscodeTimeline.focus",
+        "title": "Focus Timeline View",
+        "category": "Timeline"
+      },
+      {
+        "command": "vscodeTimeline.loadSampleTrace",
+        "title": "Load Sample Trace",
+        "category": "Timeline"
+      },
+      {
+        "command": "vscodeTimeline.zoomToSelection",
+        "title": "Zoom to Selection",
+        "category": "Timeline"
+      },
+      {
+        "command": "vscodeTimeline.clearSelection",
+        "title": "Clear Selection",
+        "category": "Timeline"
+      }
+    ],
+    "configuration": {
+      "title": "Timeline",
+      "properties": {
+        "vscodeTimeline.followEditorSelection": {
+          "type": "boolean",
+          "default": true,
+          "description": "Parse timestamped lines from the active editor selection and show them in the Timeline view."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json",
+    "watch": "concurrently -k -n host,webview -c blue,green \"tsc -p ./ --watch --preserveWatchOutput\" \"tsc -p ./tsconfig.webview.json --watch --preserveWatchOutput\"",
+    "lint": "eslint src",
+    "test": "mocha --ui tdd --timeout 10000 \"out/test/unit/**/*.test.js\"",
+    "test:coverage": "c8 --reporter=text --reporter=lcov mocha --ui tdd --timeout 10000 \"out/test/unit/**/*.test.js\"",
+    "test:vscode": "vscode-test",
+    "clean:test": "node -e \"require('fs').rmSync('out',{recursive:true,force:true})\" && npm run compile && npm run test",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.110.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^3.9.2",
+    "c8": "^11.0.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^10.17.0",
+    "mocha": "^12.0.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}
