@@ -15,7 +15,7 @@ export interface TimelineItem {
     sourceUri?: string;
 }
 
-export type TimelineSourceKind = 'sample' | 'selection' | 'api';
+export type TimelineSourceKind = 'sample' | 'selection' | 'api' | 'empty';
 
 export interface TimelineData {
     id: string;

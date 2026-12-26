@@ -14,7 +14,7 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 function isSourceKind(value: unknown): value is TimelineSourceKind {
-    return value === 'sample' || value === 'selection' || value === 'api';
+    return value === 'sample' || value === 'selection' || value === 'api' || value === 'empty';
 }
 
 function nonEmptyString(value: unknown): string | null {

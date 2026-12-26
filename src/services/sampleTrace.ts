@@ -9,7 +9,7 @@ export function createSampleTrace(): TimelineData {
         sourceKind: 'sample',
         domain: {
             start: 550e-9,
-            end: 1150e-9
+            end: 1600e-9
         },
         items: [
             {
@@ -75,6 +75,70 @@ export function createSampleTrace(): TimelineData {
                 start: 1120e-9,
                 end: 1145e-9,
                 color: '#d64545'
+            },
+            {
+                id: 'sample-9',
+                label: 'Item 6',
+                lane: 'High Level',
+                start: 1160e-9,
+                end: 1245e-9,
+                color: '#4f5fd6'
+            },
+            {
+                id: 'sample-10',
+                label: 'Item 10',
+                lane: 'Low Level',
+                start: 1175e-9,
+                end: 1205e-9,
+                color: '#3fa85f'
+            },
+            {
+                id: 'sample-11',
+                label: 'Item 8',
+                lane: 'System',
+                start: 1210e-9,
+                end: 1300e-9,
+                color: '#7c5cbf'
+            },
+            {
+                id: 'sample-12',
+                label: 'Item 13',
+                lane: 'Low Level',
+                start: 1250e-9,
+                end: 1290e-9,
+                color: '#c9a227'
+            },
+            {
+                id: 'sample-13',
+                label: 'Item 14',
+                lane: 'High Level',
+                start: 1310e-9,
+                end: 1420e-9,
+                color: '#4f5fd6'
+            },
+            {
+                id: 'sample-14',
+                label: 'Item 1',
+                lane: 'System',
+                start: 1330e-9,
+                end: 1375e-9,
+                color: '#7c5cbf'
+            },
+            {
+                id: 'sample-15',
+                label: 'Item 15',
+                lane: 'Low Level',
+                start: 1440e-9,
+                end: 1520e-9,
+                color: '#9aa0a6'
+            },
+            {
+                id: 'sample-16',
+                label: 'Item 16',
+                lane: 'System',
+                start: 1485e-9,
+                end: 1565e-9,
+                color: '#7c5cbf'
             }
         ]
     };

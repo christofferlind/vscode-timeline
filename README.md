@@ -4,13 +4,13 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 
 - **Extension ID:** `local.vscode-timeline`
 - **Requires:** VS Code 1.110.0 or newer (`^1.110.0`)
-- **Version:** 0.2.0
+- **Version:** 0.3.0
 
 ## Features
 
 - **Single Timeline view in the bottom panel** — a custom panel view container (`vscodeTimeline`, titled "Timeline") holds one webview view (`vscodeTimeline.timelineView`). It updates live and keeps its context while hidden.
 - **Canvas trace rendering** — lanes are derived from the data in order of first appearance. Items are drawn as labeled blocks (colors from `color` or a deterministic per-lane palette) over a time axis with nice 1/2/5 ticks labeled in `ns`, `µs`, `ms`, or `s`, dashed vertical grid lines, and a bottom overview/minimap showing all items and the current viewport.
-- **Three data sources** — the built-in Sample Trace, timestamped lines or JSON parsed from the active editor selection, and the public extension API.
+- **Three data sources** — the built-in Sample Trace loaded on demand from the view title or right-click context menu, timestamped lines or JSON parsed from the active editor selection, and the public extension API.
 - **Zoom box (time range) selection** — draw a time range directly on the main timeline or the overview; slide the box horizontally by dragging inside it; drag its left/right handles to resize it; double-click the box (or use the **Zoom to selection** button / `Enter`) to zoom to it; mouse wheel zooms around the cursor (`Shift`+wheel pans); `+`, `-`, and `0` provide keyboard zoom/Fit; **Fit**, **Clear**, `Esc`, and clicking an empty area clear or reset as appropriate.
 - **Cross-view selection feedback** — data points overlapping the drawn range are highlighted in the main timeline (other items are dimmed), listed in the **Points in range** side pane, highlighted in the overview (other items are dimmed), reflected in the status bar, exposed through API events and the `vscodeTimeline.hasSelection` context key, and highlighted on their source lines in visible editors when the items carry source line numbers (such as line-based editor selections).
 - **Context menus and zoom commands** — right-click anywhere in the Timeline view for a native VS Code context menu with **Zoom to Item** (on point rows), **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, **Reveal Item in Editor** (on point rows with source lines), and **Load Sample Trace**. Selection-only entries appear when a range is selected, and point-row entries appear on the **Points** pane. The Timeline view title menu also exposes the zoom, selection, and sample-trace commands.
@@ -25,16 +25,16 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 
 ### Using the sample trace
 
-The built-in Sample Trace is loaded when the extension activates (unless an active editor selection with parseable data is already followed). It contains 8 items in the **Low Level** and **High Level** lanes across a 550 ns – 1150 ns domain. Run **Timeline: Load Sample Trace** at any time to restore it and reset the zoom/selection.
+The Timeline view starts empty when the extension activates. Run **Timeline: Load Sample Trace** from the Command Palette, the Timeline view title menu, or the right-click context menu to load the built-in Sample Trace. It contains 16 items in the **Low Level**, **High Level**, and **System** lanes across a 550 ns – 1600 ns domain. Running the command again restores the sample and resets the zoom and selection.
 
-When a sample trace is showing and the current non-empty editor selection contains no parseable items, the view keeps the sample and shows the notice `No timestamped rows found in the current selection.`
+When the sample trace or the empty timeline is showing and the current non-empty editor selection contains no parseable items, the view keeps the current data and shows the notice `No timestamped rows found in the current selection.`
 
 ### Feeding data from an editor selection
 
 With `vscodeTimeline.followEditorSelection` enabled, select text in any text editor — including untitled buffers and plain-text documents — and the Timeline view updates automatically. Parsing runs JSON first and timestamped lines second.
 
 - Parsed selection data is labelled `Selection: <file name>` in the view and uses the source subtitle **Editor selection**.
-- Clearing the selection, switching to an editor without a selection, or selecting text with no parseable items falls back to the Sample Trace if the view was showing selection data. API-provided data is left alone in that case.
+- Clearing the selection, switching to an editor without a selection, or selecting text with no parseable items falls back to the empty timeline if the view was showing selection data. API-provided data is left alone in that case.
 - Source line numbers are the actual lines in the document, offset from where the selection starts (selecting lines 5–7 yields source lines 5–7). Line-based items get source line numbers; JSON items do not.
 
 #### Timestamped lines
@@ -134,7 +134,7 @@ When a range is active, every item that overlaps it (inclusive of endpoints) is 
 | `vscodeTimeline.followEditorSelection` | boolean | `true` | Parse timestamped lines (or JSON items) from the active editor selection and show them in the Timeline view. |
 
 - While enabled, changing the active editor, changing its selection, or editing a document with an active selection re-parses the selected text; parseable selections replace the current data and reset the range and zoom. Changes to the selected text that keep the same line range are still detected.
-- Setting it to `false` stops following immediately. If the view is currently showing selection data, it falls back to the Sample Trace right away; the view, status bar, points pane, and editor highlights all update at once.
+- Setting it to `false` stops following immediately. If the view is currently showing selection data, it falls back to the empty timeline right away; the view, status bar, points pane, and editor highlights all update at once.
 - Setting it back to `true` immediately parses the current active selection (if any) and shows it; otherwise the current data remains.
 - Only an explicit `false` disables following.
 
@@ -160,7 +160,7 @@ When a range is active, every item that overlaps it (inclusive of endpoints) is 
 | --- | --- | --- | --- |
 | `vscodeTimeline.followEditorSelection` | boolean | `true` | Parse timestamped lines from the active editor selection and show them in the Timeline view. |
 
-Toggling the setting re-synchronizes immediately: disabling it swaps selection-based data for the Sample Trace (when applicable), and re-enabling it parses the active selection. The webview, status bar item, points pane, and source editor line highlights all update from the same data/selection state.
+Toggling the setting re-synchronizes immediately: disabling it swaps selection-based data for the empty timeline (when applicable), and re-enabling it parses the active selection. The webview, status bar item, points pane, and source editor line highlights all update from the same data/selection state.
 
 ## Extension API
 
@@ -197,7 +197,7 @@ interface TimelineData {
     title: string;
     items: TimelineItem[];
     domain?: TimeRange;
-    sourceKind: 'sample' | 'selection' | 'api';
+    sourceKind: 'sample' | 'selection' | 'api' | 'empty';
     sourceUri?: string;
 }
 
@@ -234,7 +234,7 @@ interface TimelineApi {
 | Method | Description |
 | --- | --- |
 | `setData(data)` | Replaces the timeline data, resets the selection range, and fits the viewport to the new data. Input is validated and normalized: malformed items are dropped, missing labels become `Item N`, missing lanes become `Events`, reversed ranges are swapped, and duplicate IDs are made unique. **`sourceKind` is always normalized to `'api'`** regardless of the value passed. Missing/blank `title` defaults to `Timeline API`, and missing/blank `id` defaults to `timeline-data`. If `domain` is omitted, the domain is derived from item extents. |
-| `getData()` | Returns the current normalized `TimelineData` (which may be sample, selection, or API data). |
+| `getData()` | Returns the current normalized `TimelineData` (which may be sample, selection, API, or empty timeline data). |
 | `getSelection()` | Returns the current selected `TimeRange` in seconds, or `null` when nothing is selected. |
 | `getSelectedItems()` | Returns the items overlapping the current range (inclusive of endpoints), sorted by start time; returns an empty array when no range is selected. |
 | `clearSelection()` | Clears the current range selection. |
@@ -269,7 +269,7 @@ interface TimelineData {
     title: string;
     items: TimelineItem[];
     domain?: TimeRange;
-    sourceKind: 'sample' | 'selection' | 'api';
+    sourceKind: 'sample' | 'selection' | 'api' | 'empty';
     sourceUri?: string;
 }
 
@@ -380,7 +380,7 @@ Integration tests drive the webview through internal `vscodeTimeline._test.*` co
 src/
   extension.ts       Activation, command registration, API export
   adapters/          Selection parsers: timestamp lines, JSON items, adapter interface
-  services/          Trace parser, sample trace, API, data normalization/status text, marker lines
+  services/          Trace parser, sample trace, empty timeline, API, data normalization/status text, marker lines
   timeline/          Controller, webview view provider, status bar, editor markers, selection sync
   shared/            Data types, protocol, time/range math, drag interaction logic
   webview/           Canvas rendering, interactions, geometry, points list, theming
@@ -393,4 +393,4 @@ Per `AGENTS.md`, code changes must be verified with `npm run test`, `npm run tes
 
 ---
 
-Version 0.2.0
+Version 0.3.0

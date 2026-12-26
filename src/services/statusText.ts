@@ -24,6 +24,8 @@ export function formatDataSubtitle(data: TimelineData): string {
             return 'Editor selection';
         case 'api':
             return 'Extension API';
+        case 'empty':
+            return 'No data';
         default:
             return 'Timeline';
     }

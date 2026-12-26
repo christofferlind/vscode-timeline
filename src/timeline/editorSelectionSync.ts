@@ -92,7 +92,7 @@ export class EditorSelectionSync implements vscode.Disposable {
             const message = 'No timestamped rows found in the current selection.';
             if (current.sourceKind === 'selection') {
                 this.controller.setData(this.fallbackData(), { origin: 'editor', notice: message });
-            } else if (current.sourceKind === 'sample') {
+            } else if (current.sourceKind === 'sample' || current.sourceKind === 'empty') {
                 this.controller.setNotice(message, { origin: 'editor' });
             }
             return;
@@ -131,7 +131,10 @@ export class EditorSelectionSync implements vscode.Disposable {
             this.controller.setData(this.fallbackData(), { origin: 'editor', notice: null });
             return;
         }
-        if (current.sourceKind === 'sample' && this.controller.getNotice() !== null) {
+        if (
+            (current.sourceKind === 'sample' || current.sourceKind === 'empty')
+            && this.controller.getNotice() !== null
+        ) {
             this.controller.setNotice(null, { origin: 'editor' });
         }
     }

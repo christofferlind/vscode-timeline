@@ -38,14 +38,15 @@ const vscode = acquireVsCodeApi();
 const sourceLabels: Record<string, string> = {
     sample: 'Sample trace',
     selection: 'Editor selection',
-    api: 'Extension API'
+    api: 'Extension API',
+    empty: 'No data'
 };
 
 let data: TimelineData = {
     id: '',
     title: 'Timeline',
     items: [],
-    sourceKind: 'sample'
+    sourceKind: 'empty'
 };
 let range: TimeRange | null = null;
 let domain: TimeRange = getDataDomain(data);

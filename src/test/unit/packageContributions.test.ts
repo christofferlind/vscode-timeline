@@ -84,6 +84,10 @@ suite('package contributions', () => {
             (entry) => entry.command === 'vscodeTimeline.zoomToItem'
         );
         assert.ok(pointEntry?.when?.includes("webviewSection == 'point'"));
+        const loadSampleEntry = webviewContext.find(
+            (entry) => entry.command === 'vscodeTimeline.loadSampleTrace'
+        );
+        assert.ok(loadSampleEntry?.when?.includes("webviewId == 'vscodeTimeline.timelineView'"));
     });
 
     test('all menu commands are contributed by the extension', () => {

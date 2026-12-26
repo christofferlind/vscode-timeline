@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { createTimelineApi } from './services/api.js';
 import type { TimelineApi } from './services/api.js';
 import { createSampleTrace } from './services/sampleTrace.js';
+import { createEmptyTimelineData } from './services/emptyTimeline.js';
 import { TimelineController } from './timeline/timelineController.js';
 import { TimelineViewProvider } from './timeline/timelineViewProvider.js';
 import { TimelineStatusBar } from './timeline/statusBar.js';
@@ -18,7 +19,7 @@ export function activate(context: vscode.ExtensionContext): TimelineApi {
     const outputChannel = vscode.window.createOutputChannel('Timeline');
     context.subscriptions.push(outputChannel);
 
-    const controller = new TimelineController({ initialData: createSampleTrace() });
+    const controller = new TimelineController({ initialData: createEmptyTimelineData() });
 
     const revealItem = async (itemId: string): Promise<void> => {
         const snapshot = controller.getSnapshot();
@@ -65,7 +66,7 @@ export function activate(context: vscode.ExtensionContext): TimelineApi {
     const markers = new EditorMarkerService(controller);
     const selectionSync = new EditorSelectionSync({
         controller,
-        fallbackData: createSampleTrace
+        fallbackData: createEmptyTimelineData
     });
 
     const apiHandle = createTimelineApi({

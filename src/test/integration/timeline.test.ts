@@ -70,7 +70,7 @@ suite('Timeline extension integration', () => {
         await vscode.commands.executeCommand('vscodeTimeline.loadSampleTrace');
     });
 
-    test('exposes the API and starts with the sample trace', async () => {
+    test('exposes the API and shows the loaded sample trace', async () => {
         assert.strictEqual(typeof api.setData, 'function');
         assert.strictEqual(typeof api.getData, 'function');
         assert.strictEqual(typeof api.onDidChangeSelection, 'function');
@@ -78,12 +78,12 @@ suite('Timeline extension integration', () => {
         const data = api.getData();
         assert.strictEqual(data.sourceKind, 'sample');
         assert.strictEqual(data.title, 'Sample Trace');
-        assert.strictEqual(data.items.length, 8);
+        assert.strictEqual(data.items.length, 16);
         assert.strictEqual(api.getSelection(), null);
         assert.deepStrictEqual(api.getSelectedItems(), []);
 
         const statusText = await invoke<string>('vscodeTimeline._test.getStatusBarText');
-        assert.strictEqual(statusText, '$(symbol-event) Timeline: 8 points');
+        assert.strictEqual(statusText, '$(symbol-event) Timeline: 16 points');
 
         const snapshot = await getSnapshot();
         assert.strictEqual(snapshot.viewport, null);
@@ -95,7 +95,7 @@ suite('Timeline extension integration', () => {
         assert.strictEqual(state.dataId, 'sample-trace');
         assert.strictEqual(state.range, null);
         assert.deepStrictEqual(state.itemsInRange, []);
-        assert.ok(state.viewport.start === 550e-9 && state.viewport.end === 1150e-9);
+        assert.ok(state.viewport.start === 550e-9 && state.viewport.end === 1600e-9);
         assert.ok(state.canvasSizes.main.width > 40, 'main canvas should have a usable width');
         assert.ok(state.canvasSizes.main.height > 40, 'main canvas should have a usable height');
         assert.ok(state.canvasSizes.overview.width > 40, 'overview canvas should have a usable width');
@@ -126,7 +126,7 @@ suite('Timeline extension integration', () => {
             ['Item 5']
         );
         const drawnStatus = await invoke<string>('vscodeTimeline._test.getStatusBarText');
-        assert.ok(drawnStatus.includes('1 of 8 points'), `status text was: ${drawnStatus}`);
+        assert.ok(drawnStatus.includes('1 of 16 points'), `status text was: ${drawnStatus}`);
         assert.deepStrictEqual(await invoke<number[]>('vscodeTimeline._test.getMarkedLines'), []);
 
         const centerX = timeToX(705e-9, viewport, width, MAIN_PADDING);
@@ -154,7 +154,7 @@ suite('Timeline extension integration', () => {
             ['Item 5', 'Item 2']
         );
         const slidStatus = await invoke<string>('vscodeTimeline._test.getStatusBarText');
-        assert.ok(slidStatus.includes('2 of 8 points'), `status text was: ${slidStatus}`);
+        assert.ok(slidStatus.includes('2 of 16 points'), `status text was: ${slidStatus}`);
 
         const slidCenterX = timeToX(755e-9, viewport, width, MAIN_PADDING);
         await dispatchPointer('main', [
@@ -213,7 +213,7 @@ suite('Timeline extension integration', () => {
             'sample reset after zoom'
         );
         const resetState = await getWebviewState();
-        assert.ok(resetState.viewport.start === 550e-9 && resetState.viewport.end === 1150e-9);
+        assert.ok(resetState.viewport.start === 550e-9 && resetState.viewport.end === 1600e-9);
         assert.strictEqual((await getSnapshot()).viewport, null);
     });
 
@@ -263,7 +263,7 @@ suite('Timeline extension integration', () => {
         assert.strictEqual(api.getSelection(), null);
         assert.deepStrictEqual(api.getSelectedItems(), []);
         const statusText = await invoke<string>('vscodeTimeline._test.getStatusBarText');
-        assert.strictEqual(statusText, '$(symbol-event) Timeline: 8 points');
+        assert.strictEqual(statusText, '$(symbol-event) Timeline: 16 points');
     });
 
     test('shows active editor selection data and marks points in range across views', async () => {
@@ -382,7 +382,8 @@ suite('Timeline extension integration', () => {
             async () => {
                 const snapshot = await getSnapshot();
                 return (
-                    snapshot.data.sourceKind === 'sample' &&
+                    snapshot.data.sourceKind === 'empty' &&
+                    snapshot.data.items.length === 0 &&
                     snapshot.notice !== null &&
                     snapshot.notice.includes('No timestamped rows')
                 );
@@ -394,7 +395,7 @@ suite('Timeline extension integration', () => {
             async () => {
                 const state = await getWebviewState();
                 return (
-                    state.dataId === 'sample-trace' &&
+                    state.dataId === 'empty-timeline' &&
                     state.notice !== null &&
                     state.itemsInRange.length === 0
                 );
@@ -404,7 +405,7 @@ suite('Timeline extension integration', () => {
         );
         assert.strictEqual(
             await invoke<string>('vscodeTimeline._test.getStatusBarText'),
-            '$(symbol-event) Timeline: 8 points'
+            '$(symbol-event) Timeline: 0 points'
         );
 
         editor.selection = new vscode.Selection(0, 0, 0, 0);
@@ -417,7 +418,7 @@ suite('Timeline extension integration', () => {
             3000,
             'notice cleared on empty selection'
         );
-        assert.strictEqual(api.getData().sourceKind, 'sample');
+        assert.strictEqual(api.getData().sourceKind, 'empty');
     });
 
     test('follows the followEditorSelection configuration across all surfaces', async () => {
@@ -430,27 +431,27 @@ suite('Timeline extension integration', () => {
 
         await setFollowEditorSelection(false);
         await waitFor(
-            () => api.getData().sourceKind === 'sample' && api.getData().items.length === 8,
+            () => api.getData().sourceKind === 'empty' && api.getData().items.length === 0,
             5000,
             'fallback after disabling follow setting'
         );
         await waitFor(
             async () => {
                 const state = await getWebviewState();
-                return state.dataId === 'sample-trace' && state.notice === null && state.range === null;
+                return state.dataId === 'empty-timeline' && state.notice === null && state.range === null;
             },
             3000,
             'webview fallback after disabling follow setting'
         );
         assert.strictEqual(
             await invoke<string>('vscodeTimeline._test.getStatusBarText'),
-            '$(symbol-event) Timeline: 8 points'
+            '$(symbol-event) Timeline: 0 points'
         );
 
         await selectLines(editor, 2, 2);
         await delay(200);
-        assert.strictEqual(api.getData().sourceKind, 'sample');
-        assert.strictEqual(api.getData().items.length, 8);
+        assert.strictEqual(api.getData().sourceKind, 'empty');
+        assert.strictEqual(api.getData().items.length, 0);
 
         await setFollowEditorSelection(true);
         await waitFor(

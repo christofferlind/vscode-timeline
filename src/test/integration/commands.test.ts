@@ -79,17 +79,17 @@ suite('Timeline commands and context menu state', () => {
             'zoom in command'
         );
         const zoomedIn = await getWebviewState();
-        approxRange(zoomedIn.viewport, { start: 610e-9, end: 1090e-9 });
+        approxRange(zoomedIn.viewport, { start: 655e-9, end: 1495e-9 });
         assert.strictEqual(zoomedIn.context.timelineZoomed, true);
         await waitFor(
             async () => {
                 const snapshot = await getSnapshot();
-                return snapshot.viewport !== null && Math.abs(snapshot.viewport.start - 610e-9) < 1e-9;
+                return snapshot.viewport !== null && Math.abs(snapshot.viewport.start - 655e-9) < 1e-9;
             },
             3000,
             'host viewport synced after zoom in'
         );
-        approxRange((await getSnapshot()).viewport, { start: 610e-9, end: 1090e-9 });
+        approxRange((await getSnapshot()).viewport, { start: 655e-9, end: 1495e-9 });
 
         await vscode.commands.executeCommand('vscodeTimeline.zoomOut');
         await waitFor(
@@ -103,7 +103,7 @@ suite('Timeline commands and context menu state', () => {
             3000,
             'zoom out command'
         );
-        approxRange((await getWebviewState()).viewport, { start: 550e-9, end: 1150e-9 });
+        approxRange((await getWebviewState()).viewport, { start: 550e-9, end: 1600e-9 });
 
         await vscode.commands.executeCommand('vscodeTimeline.zoomToItem', { itemId: 'sample-3' });
         await waitFor(
@@ -139,7 +139,7 @@ suite('Timeline commands and context menu state', () => {
                 const state = await getWebviewState();
                 return (
                     Math.abs(state.viewport.start - 550e-9) < 1e-9 &&
-                    Math.abs(state.viewport.end - 1150e-9) < 1e-9 &&
+                    Math.abs(state.viewport.end - 1600e-9) < 1e-9 &&
                     !state.context.timelineZoomed
                 );
             },

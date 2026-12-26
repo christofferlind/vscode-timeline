@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import type { TimelineData, TimelineSourceKind } from '../../shared/timelineTypes.js';
 import { SAMPLE_TRACE_ID, createSampleTrace } from '../../services/sampleTrace.js';
+import { EMPTY_TIMELINE_ID, createEmptyTimelineData } from '../../services/emptyTimeline.js';
 import {
     buildStatusTooltip,
     formatDataSubtitle,
@@ -65,7 +66,7 @@ suite('sampleTrace', () => {
         assert.strictEqual(trace.id, SAMPLE_TRACE_ID);
         assert.strictEqual(trace.title, 'Sample Trace');
         assert.strictEqual(trace.sourceKind, 'sample');
-        assert.deepStrictEqual(trace.domain, { start: 550e-9, end: 1150e-9 });
+        assert.deepStrictEqual(trace.domain, { start: 550e-9, end: 1600e-9 });
         assert.strictEqual(trace.sourceUri, undefined);
 
         const expectedItems = [
@@ -76,10 +77,18 @@ suite('sampleTrace', () => {
             { id: 'sample-5', label: 'Item 3', lane: 'Low Level', start: 915e-9, end: 970e-9, color: '#9aa0a6' },
             { id: 'sample-6', label: 'Item 9', lane: 'High Level', start: 990e-9, end: 1090e-9, color: '#4f5fd6' },
             { id: 'sample-7', label: 'Item 12', lane: 'Low Level', start: 1095e-9, end: 1105e-9, color: '#c9a227' },
-            { id: 'sample-8', label: 'Item 11', lane: 'Low Level', start: 1120e-9, end: 1145e-9, color: '#d64545' }
+            { id: 'sample-8', label: 'Item 11', lane: 'Low Level', start: 1120e-9, end: 1145e-9, color: '#d64545' },
+            { id: 'sample-9', label: 'Item 6', lane: 'High Level', start: 1160e-9, end: 1245e-9, color: '#4f5fd6' },
+            { id: 'sample-10', label: 'Item 10', lane: 'Low Level', start: 1175e-9, end: 1205e-9, color: '#3fa85f' },
+            { id: 'sample-11', label: 'Item 8', lane: 'System', start: 1210e-9, end: 1300e-9, color: '#7c5cbf' },
+            { id: 'sample-12', label: 'Item 13', lane: 'Low Level', start: 1250e-9, end: 1290e-9, color: '#c9a227' },
+            { id: 'sample-13', label: 'Item 14', lane: 'High Level', start: 1310e-9, end: 1420e-9, color: '#4f5fd6' },
+            { id: 'sample-14', label: 'Item 1', lane: 'System', start: 1330e-9, end: 1375e-9, color: '#7c5cbf' },
+            { id: 'sample-15', label: 'Item 15', lane: 'Low Level', start: 1440e-9, end: 1520e-9, color: '#9aa0a6' },
+            { id: 'sample-16', label: 'Item 16', lane: 'System', start: 1485e-9, end: 1565e-9, color: '#7c5cbf' }
         ];
 
-        assert.strictEqual(trace.items.length, 8);
+        assert.strictEqual(trace.items.length, 16);
         assert.deepStrictEqual(trace.items, expectedItems);
         for (let index = 1; index < trace.items.length; index += 1) {
             assert.ok(trace.items[index].start >= trace.items[index - 1].start);
@@ -110,9 +119,28 @@ suite('sampleTrace', () => {
         });
 
         assert.strictEqual(second.title, 'Sample Trace');
-        assert.deepStrictEqual(second.domain, { start: 550e-9, end: 1150e-9 });
-        assert.strictEqual(second.items.length, 8);
+        assert.deepStrictEqual(second.domain, { start: 550e-9, end: 1600e-9 });
+        assert.strictEqual(second.items.length, 16);
         assert.strictEqual(second.items[0].label, 'Item 4');
+    });
+});
+
+suite('emptyTimeline', () => {
+    test('exports the empty timeline id', () => {
+        assert.strictEqual(EMPTY_TIMELINE_ID, 'empty-timeline');
+    });
+
+    test('creates a fresh empty timeline without a domain', () => {
+        const first = createEmptyTimelineData();
+        const second = createEmptyTimelineData();
+
+        assert.strictEqual(first.id, EMPTY_TIMELINE_ID);
+        assert.strictEqual(first.title, 'Timeline');
+        assert.strictEqual(first.sourceKind, 'empty');
+        assert.deepStrictEqual(first.items, []);
+        assert.strictEqual('domain' in first, false);
+        assert.notStrictEqual(first, second);
+        assert.notStrictEqual(first.items, second.items);
     });
 });
 
@@ -121,7 +149,7 @@ suite('statusText', () => {
         const data = createSampleTrace();
         assert.strictEqual(
             formatStatusBarText(data, null),
-            '$(symbol-event) Timeline: 8 points'
+            '$(symbol-event) Timeline: 16 points'
         );
         assert.strictEqual(
             formatStatusBarText(createSinglePointData(), null),
@@ -133,15 +161,15 @@ suite('statusText', () => {
         const data = createSampleTrace();
         assert.strictEqual(
             formatStatusBarText(data, { start: 560e-9, end: 600e-9 }),
-            '$(symbol-event) Timeline: 1 of 8 points · 560.0 ns – 600.0 ns'
+            '$(symbol-event) Timeline: 1 of 16 points · 560.0 ns – 600.0 ns'
         );
         assert.strictEqual(
             formatStatusBarText(data, { start: 600e-9, end: 625e-9 }),
-            '$(symbol-event) Timeline: 2 of 8 points · 600.0 ns – 625.0 ns'
+            '$(symbol-event) Timeline: 2 of 16 points · 600.0 ns – 625.0 ns'
         );
         assert.strictEqual(
             formatStatusBarText(data, { start: 0, end: 1e-9 }),
-            '$(symbol-event) Timeline: 0 of 8 points · 0.0 ns – 1.0 ns'
+            '$(symbol-event) Timeline: 0 of 16 points · 0.0 ns – 1.0 ns'
         );
         assert.strictEqual(
             formatStatusBarText(createSinglePointData(), { start: 2, end: 3 }),
@@ -154,6 +182,7 @@ suite('statusText', () => {
         assert.strictEqual(formatDataSubtitle({ ...base, sourceKind: 'sample' }), 'Sample trace');
         assert.strictEqual(formatDataSubtitle({ ...base, sourceKind: 'selection' }), 'Editor selection');
         assert.strictEqual(formatDataSubtitle({ ...base, sourceKind: 'api' }), 'Extension API');
+        assert.strictEqual(formatDataSubtitle({ ...base, sourceKind: 'empty' }), 'No data');
         const unknown = { ...base, sourceKind: 'unknown' } as unknown as TimelineData;
         assert.strictEqual(formatDataSubtitle(unknown), 'Timeline');
     });
@@ -166,7 +195,7 @@ suite('statusText', () => {
         assert.strictEqual(lines.length, 4);
         assert.strictEqual(lines[0], 'Sample Trace');
         assert.strictEqual(lines[1], 'Sample trace');
-        assert.strictEqual(lines[2], '8 points');
+        assert.strictEqual(lines[2], '16 points');
         assert.strictEqual(lines[3], 'Click to focus the Timeline view.');
         assert.strictEqual(tooltip.includes('selected'), false);
     });
@@ -179,7 +208,7 @@ suite('statusText', () => {
         assert.strictEqual(lines.length, 5);
         assert.strictEqual(lines[0], 'Sample Trace');
         assert.strictEqual(lines[1], 'Sample trace');
-        assert.strictEqual(lines[2], '8 points');
+        assert.strictEqual(lines[2], '16 points');
         assert.strictEqual(lines[3], '1 selected · 560.0 ns – 600.0 ns');
         assert.strictEqual(lines[4], 'Click to focus the Timeline view.');
 
@@ -198,6 +227,20 @@ suite('statusText', () => {
         assert.strictEqual(lines[2], '1 point');
         assert.strictEqual(lines[3], '1 selected · 0.0 ns – 500.0 ms');
         assert.strictEqual(lines[4], 'Click to focus the Timeline view.');
+    });
+});
+
+suite('statusText empty timeline', () => {
+    test('formats status text and tooltip for the empty timeline', () => {
+        const empty = createEmptyTimelineData();
+        assert.strictEqual(formatStatusBarText(empty, null), '$(symbol-event) Timeline: 0 points');
+        const tooltip = buildStatusTooltip(empty, null);
+        assert.deepStrictEqual(tooltip.split('\n'), [
+            'Timeline',
+            'No data',
+            '0 points',
+            'Click to focus the Timeline view.'
+        ]);
     });
 });
 
