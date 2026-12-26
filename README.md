@@ -4,7 +4,7 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 
 - **Extension ID:** `local.vscode-timeline`
 - **Requires:** VS Code 1.110.0 or newer (`^1.110.0`)
-- **Version:** 0.5.1
+- **Version:** 0.6.0
 
 ## Features
 
@@ -13,7 +13,7 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 - **Three data sources** — the built-in Sample Trace loaded on demand from the view title or right-click context menu, timestamped lines or JSON parsed from the active editor selection, and the public extension API.
 - **Time range selection** — draw a time range directly on the main timeline or the overview; the selection box is shown in the overview, and drawing or adjusting it there zooms the main timeline continuously to follow it while dragging; slide the box horizontally by dragging inside it; drag its left/right handles to resize it; double-click the box (or use the **Zoom to selection** button / `Enter`) to zoom to it; mouse wheel zooms around the cursor (`Shift`+wheel pans); `+`, `-`, and `0` provide keyboard zoom/Fit; **Fit**, **Clear**, `Esc`, and clicking an empty area clear or reset as appropriate.
 - **Cross-view selection feedback** — data points overlapping the drawn range are highlighted in the main timeline (other items are dimmed), listed in the **Points in range** side pane, highlighted in the overview (other items are dimmed), reflected in the status bar, exposed through API events and the `vscodeTimeline.hasSelection` context key, and highlighted on their source lines in visible editors when the items carry source line numbers (such as line-based editor selections).
-- **Context menus and zoom commands** — right-click anywhere in the Timeline view for a native VS Code context menu with **Zoom to Item** (on point rows), **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, **Reveal Item in Editor** (on point rows with source lines), and **Load Sample Trace**. Selection-only entries appear when a range is selected, and point-row entries appear on the **Points** pane. The Timeline view title menu also exposes the zoom, selection, and sample-trace commands.
+- **Context menus and zoom commands** — right-click anywhere in the Timeline view for a native VS Code context menu with **Zoom to Item** (on point rows), **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, **Reveal Item in Editor** (on point rows with source lines), **Load Sample Trace**, and **Clear Data**. Selection-only entries appear when a range is selected, and point-row entries appear on the **Points** pane. The Timeline view title menu also exposes the zoom, selection, sample-trace, and clear-data commands.
 - **Follow editor selection setting** — `vscodeTimeline.followEditorSelection` (default `true`) controls whether the active editor selection feeds the view. Toggling it applies immediately to the data, view, status bar, and editor highlights.
 
 ## Usage
@@ -28,6 +28,10 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 The Timeline view starts empty when the extension activates. Run **Timeline: Load Sample Trace** from the Command Palette, the Timeline view title menu, or the right-click context menu to load the built-in Sample Trace. It contains 16 items in the **Low Level**, **High Level**, and **System** lanes across a 550 ns – 1600 ns domain. Running the command again restores the sample and resets the zoom and selection.
 
 When the sample trace or the empty timeline is showing and the current non-empty editor selection contains no parseable items, the view keeps the current data and shows the notice `No timestamped rows found in the current selection.`
+
+### Clearing the data
+
+Run **Timeline: Clear Data** from the Command Palette, the Timeline view title menu, or the right-click context menu to replace the current data with the empty timeline. It clears the selection range and zoom at the same time, updating the webview, status bar, points pane, and editor highlights. While `vscodeTimeline.followEditorSelection` is enabled, changing the active editor selection afterwards loads selection data again as usual.
 
 ### Feeding data from an editor selection
 
@@ -108,7 +112,7 @@ The whole selection must be valid JSON: either a top-level array `[...]` or an o
 | Toolbar **−** / **+** | Toolbar | Zooms out / in around the viewport center. |
 | Toolbar **Fit** | Toolbar | Resets the zoom to fit the full data range (same as **Clear Zoom**). |
 | Toolbar **Clear** | Toolbar | Clears the selection; disabled when no range is selected. |
-| Right-click | Timeline view | Opens the native context menu with **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, and **Load Sample Trace**; selection entries are hidden when no range is selected. |
+| Right-click | Timeline view | Opens the native context menu with **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, **Load Sample Trace**, and **Clear Data**; selection entries are hidden when no range is selected. |
 | Right-click a point row | Points pane | Adds **Zoom to Item** and, when the item has a valid source line and URI, **Reveal Item in Editor** to the context menu. |
 | `Escape` | Timeline view focused | Clears the selection. |
 | `Enter` | Timeline view focused | Zooms to the selection (ignored when focus is on a button or link). |
@@ -118,7 +122,7 @@ The whole selection must be valid JSON: either a top-level array `[...]` or an o
 
 Keyboard shortcuts are ignored while typing in input fields and when `Ctrl`, `Meta`, or `Alt` is held. The cursor changes to a grab hand inside the box, horizontal resize arrows over handles, and a crosshair elsewhere. The overview always shows the entire data domain and draws the selection box; the detail timeline does not draw a selection overlay. Drawing or adjusting a box on the overview keeps the main timeline zoomed to that box continuously during the drag; cancelling the drag restores the previous range and viewport.
 
-The Timeline view title bar also has a **...** menu with **Zoom to Selection**, **Clear Zoom**, **Zoom In**, **Zoom Out**, **Clear Selection**, and **Load Sample Trace**. All context-menu entries call the same registered commands, so they stay in sync with the toolbar, keyboard shortcuts, status bar, and extension API.
+The Timeline view title bar also has a **...** menu with **Zoom to Selection**, **Clear Zoom**, **Zoom In**, **Zoom Out**, **Clear Selection**, **Load Sample Trace**, and **Clear Data**. All context-menu entries call the same registered commands, so they stay in sync with the toolbar, keyboard shortcuts, status bar, and extension API.
 
 ### Status bar, points pane, and editor highlights
 
@@ -147,6 +151,7 @@ When a range is active, every item that overlaps it (inclusive of endpoints) is 
 | --- | --- | --- |
 | Timeline: Focus Timeline View | `vscodeTimeline.focus` | Opens and focuses the Timeline view in the bottom panel. |
 | Timeline: Load Sample Trace | `vscodeTimeline.loadSampleTrace` | Replaces the current data with the built-in Sample Trace and clears the selection and zoom. |
+| Timeline: Clear Data | `vscodeTimeline.clearData` | Replaces the current data with the empty timeline and clears the selection and zoom. |
 | Timeline: Zoom to Selection | `vscodeTimeline.zoomToSelection` | Zooms the viewport to the current time range; does nothing if no range is selected. |
 | Timeline: Zoom In | `vscodeTimeline.zoomIn` | Zooms the viewport in around the viewport center. |
 | Timeline: Zoom Out | `vscodeTimeline.zoomOut` | Zooms the viewport out around the viewport center. |

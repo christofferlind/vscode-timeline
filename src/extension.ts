@@ -134,6 +134,9 @@ export function activate(context: vscode.ExtensionContext): TimelineApi {
         vscode.commands.registerCommand('vscodeTimeline.loadSampleTrace', () => {
             controller.setData(createSampleTrace(), { origin: 'host', notice: null });
         }),
+        vscode.commands.registerCommand('vscodeTimeline.clearData', () => {
+            controller.setData(createEmptyTimelineData(), { origin: 'host', notice: null });
+        }),
         vscode.commands.registerCommand('vscodeTimeline.clearSelection', () => {
             controller.clearRange({ origin: 'host', source: 'clear' });
         }),

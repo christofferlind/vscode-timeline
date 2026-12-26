@@ -7,6 +7,7 @@ import {
     getSnapshot,
     getWebviewState,
     invoke,
+    openTraceDocument,
     setFollowEditorSelection,
     span,
     waitFor
@@ -154,5 +155,80 @@ suite('Timeline commands and context menu state', () => {
             3000,
             'context clears selection'
         );
+    });
+
+    test('clears data, selection, and zoom with the clearData command', async () => {
+        const accepted = await invoke<boolean>('vscodeTimeline._test.setRange', {
+            start: 800e-9,
+            end: 830e-9
+        });
+        assert.strictEqual(accepted, true);
+        await waitFor(
+            async () => (await getWebviewState()).context.timelineHasSelection,
+            3000,
+            'selection before clearData'
+        );
+
+        await vscode.commands.executeCommand('vscodeTimeline.clearData');
+        await waitFor(
+            () => api.getData().sourceKind === 'empty' && api.getSelection() === null,
+            3000,
+            'empty data after clearData'
+        );
+        await waitFor(
+            async () => {
+                const state = await getWebviewState();
+                return (
+                    state.dataId === 'empty-timeline' &&
+                    state.range === null &&
+                    state.notice === null &&
+                    state.itemsInRange.length === 0 &&
+                    !state.context.timelineHasSelection &&
+                    !state.context.timelineZoomed
+                );
+            },
+            3000,
+            'webview cleared by clearData'
+        );
+
+        const snapshot = await getSnapshot();
+        assert.strictEqual(snapshot.data.sourceKind, 'empty');
+        assert.strictEqual(snapshot.data.items.length, 0);
+        assert.strictEqual(snapshot.range, null);
+        assert.strictEqual(snapshot.viewport, null);
+        assert.strictEqual(snapshot.notice, null);
+        assert.strictEqual(
+            await invoke<string>('vscodeTimeline._test.getStatusBarText'),
+            '$(symbol-event) Timeline: 0 points'
+        );
+        assert.deepStrictEqual(await invoke<number[]>('vscodeTimeline._test.getMarkedLines'), []);
+    });
+
+    test('clears selection-sourced data with the clearData command', async () => {
+        const editor = await openTraceDocument([1, 3]);
+        await waitFor(
+            () => api.getData().sourceKind === 'selection' && api.getData().items.length === 3,
+            5000,
+            'selection data before clearData'
+        );
+        assert.strictEqual(editor.selection.isEmpty, false);
+
+        await vscode.commands.executeCommand('vscodeTimeline.clearData');
+        await waitFor(
+            () => api.getData().sourceKind === 'empty' && api.getData().items.length === 0,
+            3000,
+            'empty data after clearing selection data'
+        );
+        await waitFor(
+            async () => {
+                const state = await getWebviewState();
+                return state.dataId === 'empty-timeline' && state.notice === null;
+            },
+            3000,
+            'webview empty after clearing selection data'
+        );
+
+        editor.selection = new vscode.Selection(0, 0, 0, 0);
+        assert.strictEqual(api.getData().sourceKind, 'empty');
     });
 });

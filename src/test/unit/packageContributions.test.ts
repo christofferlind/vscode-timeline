@@ -28,6 +28,7 @@ suite('package contributions', () => {
         for (const expected of [
             'vscodeTimeline.focus',
             'vscodeTimeline.loadSampleTrace',
+            'vscodeTimeline.clearData',
             'vscodeTimeline.zoomToSelection',
             'vscodeTimeline.zoomIn',
             'vscodeTimeline.zoomOut',
@@ -41,6 +42,7 @@ suite('package contributions', () => {
         const titles = new Map(
             pkg.contributes.commands.map((command) => [command.command, command.title])
         );
+        assert.strictEqual(titles.get('vscodeTimeline.clearData'), 'Clear Data');
         assert.strictEqual(titles.get('vscodeTimeline.clearZoom'), 'Clear Zoom');
         assert.strictEqual(titles.get('vscodeTimeline.zoomIn'), 'Zoom In');
         assert.strictEqual(titles.get('vscodeTimeline.zoomOut'), 'Zoom Out');
@@ -59,7 +61,8 @@ suite('package contributions', () => {
             'vscodeTimeline.zoomOut',
             'vscodeTimeline.clearZoom',
             'vscodeTimeline.clearSelection',
-            'vscodeTimeline.loadSampleTrace'
+            'vscodeTimeline.loadSampleTrace',
+            'vscodeTimeline.clearData'
         ]) {
             assert.ok(viewTitleCommands.includes(expected), `view/title missing ${expected}`);
         }
@@ -71,7 +74,8 @@ suite('package contributions', () => {
             'vscodeTimeline.clearZoom',
             'vscodeTimeline.clearSelection',
             'vscodeTimeline.revealItem',
-            'vscodeTimeline.loadSampleTrace'
+            'vscodeTimeline.loadSampleTrace',
+            'vscodeTimeline.clearData'
         ]) {
             assert.ok(contextCommands.includes(expected), `webview/context missing ${expected}`);
         }
