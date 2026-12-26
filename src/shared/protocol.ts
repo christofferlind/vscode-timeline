@@ -45,6 +45,14 @@ export interface ResetZoomMessage {
     type: 'resetZoom';
 }
 
+export interface ZoomInMessage {
+    type: 'zoomIn';
+}
+
+export interface ZoomOutMessage {
+    type: 'zoomOut';
+}
+
 export interface TestRequestStateMessage {
     type: 'testRequestState';
     requestId: string;
@@ -75,6 +83,8 @@ export type HostToWebviewMessage =
     | SetNoticeMessage
     | ZoomToSelectionMessage
     | ResetZoomMessage
+    | ZoomInMessage
+    | ZoomOutMessage
     | TestRequestStateMessage
     | TestPointerMessage;
 
@@ -109,12 +119,19 @@ export interface TestCanvasSize {
     height: number;
 }
 
+export interface WebviewContextState {
+    webviewSection: string;
+    timelineHasSelection: boolean;
+    timelineZoomed: boolean;
+}
+
 export interface WebviewTestState {
     dataId: string;
     range: TimeRange | null;
     viewport: TimeRange;
     itemsInRange: string[];
     notice: string | null;
+    context: WebviewContextState;
     canvasSizes: {
         main: TestCanvasSize;
         overview: TestCanvasSize;
@@ -219,6 +236,15 @@ function isCanvasSize(value: unknown): value is TestCanvasSize {
     return isRecord(value) && isFiniteNumber(value.width) && isFiniteNumber(value.height);
 }
 
+function isWebviewContextState(value: unknown): value is WebviewContextState {
+    return (
+        isRecord(value) &&
+        typeof value.webviewSection === 'string' &&
+        typeof value.timelineHasSelection === 'boolean' &&
+        typeof value.timelineZoomed === 'boolean'
+    );
+}
+
 export function isTimeRange(value: unknown): value is TimeRange {
     if (!isRecord(value)) {
         return false;
@@ -271,6 +297,7 @@ export function isWebviewToHostMessage(value: unknown): value is WebviewToHostMe
                 Array.isArray(state.itemsInRange) &&
                 state.itemsInRange.every((itemId) => typeof itemId === 'string') &&
                 (state.notice === null || typeof state.notice === 'string') &&
+                isWebviewContextState(state.context) &&
                 isCanvasSize(state.canvasSizes.main) &&
                 isCanvasSize(state.canvasSizes.overview)
             );
@@ -318,6 +345,8 @@ export function isHostToWebviewMessage(value: unknown): value is HostToWebviewMe
             return value.notice === null || typeof value.notice === 'string';
         case 'zoomToSelection':
         case 'resetZoom':
+        case 'zoomIn':
+        case 'zoomOut':
             return true;
         case 'testRequestState':
             return typeof value.requestId === 'string';

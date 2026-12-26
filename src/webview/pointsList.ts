@@ -1,11 +1,18 @@
 import type { TimelineItem, TimeRange, TimelineData } from '../shared/timelineTypes.js';
 import { itemsInRange } from '../shared/rangeMath.js';
 import { formatTimeRange } from '../shared/timeMath.js';
+import { buildPointWebviewContext } from '../shared/webviewContext.js';
 import { colorForLane } from './theme.js';
 
 export interface PointsListElements {
     header: HTMLElement;
     list: HTMLElement;
+}
+
+export interface PointsListState {
+    range: TimeRange | null;
+    viewport: TimeRange;
+    domain: TimeRange;
 }
 
 function sortItems(items: readonly TimelineItem[]): TimelineItem[] {
@@ -25,7 +32,22 @@ function appendEmptyMessage(list: HTMLElement, message: string): void {
     list.append(item);
 }
 
-function createRow(item: TimelineItem, onItemActivated: (id: string) => void): HTMLLIElement {
+function canRevealItem(item: TimelineItem, dataSourceUri: string | undefined): boolean {
+    const uri = item.sourceUri ?? dataSourceUri;
+    return (
+        uri !== undefined &&
+        typeof item.sourceLine === 'number' &&
+        Number.isInteger(item.sourceLine) &&
+        item.sourceLine >= 1
+    );
+}
+
+function createRow(
+    item: TimelineItem,
+    data: TimelineData,
+    state: PointsListState,
+    onItemActivated: (id: string) => void
+): HTMLLIElement {
     const min = Math.min(item.start, item.end);
     const max = Math.max(item.start, item.end);
     const rangeText = formatTimeRange(min, max);
@@ -36,6 +58,15 @@ function createRow(item: TimelineItem, onItemActivated: (id: string) => void): H
     button.className = 'point-row';
     button.setAttribute('data-item-id', item.id);
     button.title = `${item.label} · ${item.lane} · ${rangeText}`;
+    button.dataset.vscodeContext = JSON.stringify(
+        buildPointWebviewContext(
+            item.id,
+            canRevealItem(item, data.sourceUri),
+            state.range,
+            state.viewport,
+            state.domain
+        )
+    );
 
     const swatch = document.createElement('span');
     swatch.className = 'point-swatch';
@@ -74,19 +105,19 @@ function createRow(item: TimelineItem, onItemActivated: (id: string) => void): H
 export function renderPointsList(
     elements: PointsListElements,
     data: TimelineData,
-    range: TimeRange | null,
+    state: PointsListState,
     onItemActivated: (id: string) => void
 ): void {
     elements.list.replaceChildren();
 
-    const matching = range ? itemsInRange(data.items, range) : sortItems(data.items);
-    if (range) {
+    const matching = state.range ? itemsInRange(data.items, state.range) : sortItems(data.items);
+    if (state.range) {
         elements.header.textContent = `Points in range (${matching.length} / ${data.items.length})`;
     } else {
         elements.header.textContent = `All points (${data.items.length})`;
     }
 
-    if (range && matching.length === 0) {
+    if (state.range && matching.length === 0) {
         appendEmptyMessage(elements.list, 'No data points in the selected range.');
         return;
     }
@@ -97,6 +128,6 @@ export function renderPointsList(
     }
 
     for (const item of matching) {
-        elements.list.append(createRow(item, onItemActivated));
+        elements.list.append(createRow(item, data, state, onItemActivated));
     }
 }

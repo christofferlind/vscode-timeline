@@ -145,6 +145,28 @@ export function fitDomain(domain: TimeRange): TimeRange {
     return normalized;
 }
 
+export function isViewportZoomed(viewport: TimeRange, domain: TimeRange): boolean {
+    return !rangesEqual(clampViewport(viewport, domain), fitDomain(domain));
+}
+
+export function zoomRangeForItem(item: TimelineItem, domain: TimeRange): TimeRange {
+    const normalized = normalizeRange(item.start, item.end);
+    if (normalized.end > normalized.start) {
+        return normalized;
+    }
+
+    const domainSpan = rangeSpan(domain);
+    const padding = Math.max(domainSpan * 0.025, minSelectionSpan(domain));
+    return {
+        start: normalized.start - padding,
+        end: normalized.end + padding
+    };
+}
+
+export function zoomToItem(viewport: TimeRange, item: TimelineItem, domain: TimeRange): TimeRange {
+    return zoomToRange(viewport, zoomRangeForItem(item, domain), domain);
+}
+
 export function zoomToRange(viewport: TimeRange, range: TimeRange, domain: TimeRange): TimeRange {
     const clampedRange = clampRangeToDomain(range, domain);
     if (!clampedRange) {

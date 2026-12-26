@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+### Added
+
+- Right-click context menu in the Timeline view with Zoom to Selection, Zoom In, Zoom Out, Clear Zoom, Clear Selection, and Load Sample Trace.
+- Point rows in the Points pane offer Zoom to Item and Reveal Item in Editor when the item has a source line.
+- New commands to zoom in, zoom out, clear the zoom while keeping the selection, zoom directly to a data item, and reveal an item's source line.
+- A menu on the Timeline view title with the zoom, selection, and sample-trace commands.
+
 ## 0.1.0
 
 ### Added

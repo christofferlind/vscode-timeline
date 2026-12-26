@@ -2,7 +2,7 @@
   "name": "vscode-timeline",
   "displayName": "Timeline",
   "description": "Offline timeline view for inspecting time-based data from your editor selection.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "local",
   "engines": {
     "vscode": "^1.110.0"
@@ -48,11 +48,40 @@
       {
         "command": "vscodeTimeline.zoomToSelection",
         "title": "Zoom to Selection",
-        "category": "Timeline"
+        "category": "Timeline",
+        "icon": "$(zoom-in)"
+      },
+      {
+        "command": "vscodeTimeline.zoomIn",
+        "title": "Zoom In",
+        "category": "Timeline",
+        "icon": "$(zoom-in)"
+      },
+      {
+        "command": "vscodeTimeline.zoomOut",
+        "title": "Zoom Out",
+        "category": "Timeline",
+        "icon": "$(zoom-out)"
+      },
+      {
+        "command": "vscodeTimeline.clearZoom",
+        "title": "Clear Zoom",
+        "category": "Timeline",
+        "icon": "$(expand-all)"
       },
       {
         "command": "vscodeTimeline.clearSelection",
         "title": "Clear Selection",
+        "category": "Timeline"
+      },
+      {
+        "command": "vscodeTimeline.zoomToItem",
+        "title": "Zoom to Item",
+        "category": "Timeline"
+      },
+      {
+        "command": "vscodeTimeline.revealItem",
+        "title": "Reveal Item in Editor",
         "category": "Timeline"
       }
     ],
@@ -65,6 +94,92 @@
           "description": "Parse timestamped lines from the active editor selection and show them in the Timeline view."
         }
       }
+    },
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "vscodeTimeline.zoomToItem",
+          "when": "false"
+        },
+        {
+          "command": "vscodeTimeline.revealItem",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "vscodeTimeline.zoomToSelection",
+          "when": "view == vscodeTimeline.timelineView && vscodeTimeline.hasSelection",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vscodeTimeline.clearZoom",
+          "when": "view == vscodeTimeline.timelineView",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vscodeTimeline.zoomIn",
+          "when": "view == vscodeTimeline.timelineView",
+          "group": "1_zoom@1"
+        },
+        {
+          "command": "vscodeTimeline.zoomOut",
+          "when": "view == vscodeTimeline.timelineView",
+          "group": "1_zoom@2"
+        },
+        {
+          "command": "vscodeTimeline.clearSelection",
+          "when": "view == vscodeTimeline.timelineView && vscodeTimeline.hasSelection",
+          "group": "2_selection@1"
+        },
+        {
+          "command": "vscodeTimeline.loadSampleTrace",
+          "when": "view == vscodeTimeline.timelineView",
+          "group": "3_data@1"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "vscodeTimeline.zoomToItem",
+          "when": "webviewId == 'vscodeTimeline.timelineView' && webviewSection == 'point'",
+          "group": "1_zoom@1"
+        },
+        {
+          "command": "vscodeTimeline.zoomToSelection",
+          "when": "webviewId == 'vscodeTimeline.timelineView' && timelineHasSelection",
+          "group": "1_zoom@2"
+        },
+        {
+          "command": "vscodeTimeline.zoomIn",
+          "when": "webviewId == 'vscodeTimeline.timelineView'",
+          "group": "1_zoom@3"
+        },
+        {
+          "command": "vscodeTimeline.zoomOut",
+          "when": "webviewId == 'vscodeTimeline.timelineView'",
+          "group": "1_zoom@4"
+        },
+        {
+          "command": "vscodeTimeline.clearZoom",
+          "when": "webviewId == 'vscodeTimeline.timelineView'",
+          "group": "1_zoom@5"
+        },
+        {
+          "command": "vscodeTimeline.clearSelection",
+          "when": "webviewId == 'vscodeTimeline.timelineView' && timelineHasSelection",
+          "group": "2_selection@1"
+        },
+        {
+          "command": "vscodeTimeline.revealItem",
+          "when": "webviewId == 'vscodeTimeline.timelineView' && webviewSection == 'point' && timelineItemHasSource",
+          "group": "3_items@1"
+        },
+        {
+          "command": "vscodeTimeline.loadSampleTrace",
+          "when": "webviewId == 'vscodeTimeline.timelineView'",
+          "group": "4_data@1"
+        }
+      ]
     }
   },
   "scripts": {

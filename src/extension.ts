@@ -7,7 +7,10 @@ import { TimelineViewProvider } from './timeline/timelineViewProvider.js';
 import { TimelineStatusBar } from './timeline/statusBar.js';
 import { EditorMarkerService } from './timeline/editorMarkers.js';
 import { EditorSelectionSync } from './timeline/editorSelectionSync.js';
+import { extractItemId } from './services/commandArgs.js';
 import { isTestPointerEvent, isTimeRange } from './shared/protocol.js';
+import type { HostToWebviewMessage } from './shared/protocol.js';
+import { fitDomain, zoomToItem } from './shared/rangeMath.js';
 
 export type { TimelineApi, TimelineSelectionEvent } from './services/api.js';
 
@@ -72,6 +75,27 @@ export function activate(context: vscode.ExtensionContext): TimelineApi {
         }
     });
 
+    const sendWebviewCommand = async (message: HostToWebviewMessage): Promise<void> => {
+        if (provider.postMessage(message)) {
+            return;
+        }
+        await vscode.commands.executeCommand('workbench.view.extension.vscodeTimeline');
+        await provider.waitUntilReady(3000);
+        provider.postMessage(message);
+    };
+
+    const zoomToItemById = (itemId: string): void => {
+        const snapshot = controller.getSnapshot();
+        const item = snapshot.data.items.find((candidate) => candidate.id === itemId);
+        if (item === undefined) {
+            return;
+        }
+        const domain = controller.getDomain();
+        const currentViewport = snapshot.viewport ?? fitDomain(domain);
+        const nextViewport = zoomToItem(currentViewport, item, domain);
+        controller.setViewport(nextViewport, { origin: 'host' });
+    };
+
     const providerRegistration = vscode.window.registerWebviewViewProvider(
         TimelineViewProvider.viewType,
         provider,
@@ -113,15 +137,33 @@ export function activate(context: vscode.ExtensionContext): TimelineApi {
             controller.clearRange({ origin: 'host', source: 'clear' });
         }),
         vscode.commands.registerCommand('vscodeTimeline.zoomToSelection', async () => {
-            if (provider.postMessage({ type: 'zoomToSelection' })) {
-                return;
-            }
             if (controller.getRange() === null) {
                 return;
             }
-            await vscode.commands.executeCommand('workbench.view.extension.vscodeTimeline');
-            await provider.waitUntilReady(3000);
-            provider.postMessage({ type: 'zoomToSelection' });
+            await sendWebviewCommand({ type: 'zoomToSelection' });
+        }),
+        vscode.commands.registerCommand('vscodeTimeline.zoomIn', async () => {
+            await sendWebviewCommand({ type: 'zoomIn' });
+        }),
+        vscode.commands.registerCommand('vscodeTimeline.zoomOut', async () => {
+            await sendWebviewCommand({ type: 'zoomOut' });
+        }),
+        vscode.commands.registerCommand('vscodeTimeline.clearZoom', async () => {
+            await sendWebviewCommand({ type: 'resetZoom' });
+        }),
+        vscode.commands.registerCommand('vscodeTimeline.zoomToItem', (arg: unknown) => {
+            const itemId = extractItemId(arg);
+            if (itemId === null) {
+                return;
+            }
+            zoomToItemById(itemId);
+        }),
+        vscode.commands.registerCommand('vscodeTimeline.revealItem', (arg: unknown) => {
+            const itemId = extractItemId(arg);
+            if (itemId === null) {
+                return Promise.resolve();
+            }
+            return revealItem(itemId);
         }),
         vscode.commands.registerCommand('vscodeTimeline._test.getWebviewState', (timeoutMs?: number) =>
             provider.requestWebviewState(typeof timeoutMs === 'number' ? timeoutMs : undefined)

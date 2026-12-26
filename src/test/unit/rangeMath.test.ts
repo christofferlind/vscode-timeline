@@ -7,6 +7,7 @@ import {
     clampViewport,
     fitDomain,
     getDataDomain,
+    isViewportZoomed,
     itemOverlapsRange,
     itemsInRange,
     mapTimeToX,
@@ -19,6 +20,8 @@ import {
     resizeRange,
     selectedItemIds,
     slideRange,
+    zoomRangeForItem,
+    zoomToItem,
     zoomToRange,
     zoomViewport
 } from '../../shared/rangeMath.js';
@@ -342,6 +345,46 @@ suite('rangeMath viewport transformations', () => {
         assertRangeClose(left, { start: 0, end: 0.0001 });
         const right = zoomToRange({ start: 0, end: 100 }, { start: 99.99999, end: 99.999999 }, domain);
         assertRangeClose(right, { start: 99.9999, end: 100 });
+    });
+
+    test('detects whether a viewport is zoomed relative to the domain', () => {
+        const domain = { start: 0, end: 100 };
+        assert.strictEqual(isViewportZoomed({ start: 0, end: 100 }, domain), false);
+        assert.strictEqual(isViewportZoomed({ start: -20, end: 120 }, domain), false);
+        assert.strictEqual(isViewportZoomed({ start: 25, end: 75 }, domain), true);
+        assert.strictEqual(isViewportZoomed({ start: 0, end: 50 }, domain), true);
+        assert.strictEqual(isViewportZoomed({ start: 50, end: 100 }, domain), true);
+    });
+
+    test('builds zoom ranges for ranged and point items', () => {
+        const domain = { start: 0, end: 100 };
+        assert.deepStrictEqual(zoomRangeForItem(makeItem('a', 20, 40), domain), { start: 20, end: 40 });
+        assert.deepStrictEqual(zoomRangeForItem(makeItem('reversed', 40, 20), domain), { start: 20, end: 40 });
+        assert.deepStrictEqual(zoomRangeForItem(makeItem('point', 50, 50), domain), { start: 47.5, end: 52.5 });
+        assertRangeClose(
+            zoomRangeForItem(makeItem('edge', 0, 0), domain),
+            { start: -2.5, end: 2.5 }
+        );
+    });
+
+    test('zooms the viewport to an item and clamps to the domain', () => {
+        const domain = { start: 0, end: 100 };
+        assert.deepStrictEqual(
+            zoomToItem({ start: 0, end: 100 }, makeItem('a', 20, 40), domain),
+            { start: 20, end: 40 }
+        );
+        assert.deepStrictEqual(
+            zoomToItem({ start: 0, end: 100 }, makeItem('point', 50, 50), domain),
+            { start: 47.5, end: 52.5 }
+        );
+        assert.deepStrictEqual(
+            zoomToItem({ start: 0, end: 100 }, makeItem('edge', 0, 0), domain),
+            { start: 0, end: 2.5 }
+        );
+        assert.deepStrictEqual(
+            zoomToItem({ start: 0, end: 100 }, makeItem('right-edge', 100, 100), domain),
+            { start: 97.5, end: 100 }
+        );
     });
 
     test('falls back to the clamped viewport when a range does not overlap', () => {

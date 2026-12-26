@@ -18,6 +18,7 @@ import {
     zoomToRange,
     zoomViewport
 } from '../shared/rangeMath.js';
+import { buildTimelineWebviewContext } from '../shared/webviewContext.js';
 import { getMainGeometry, getOverviewGeometry } from './geometry.js';
 import { attachCanvasInteractions } from './interactions.js';
 import { renderMainCanvas } from './renderMain.js';
@@ -51,6 +52,7 @@ let domain: TimeRange = getDataDomain(data);
 let viewport: TimeRange = fitDomain(domain);
 let notice: string | null = null;
 
+let appElement: HTMLElement;
 let titleElement: HTMLElement;
 let sourceElement: HTMLElement;
 let noticeElement: HTMLElement;
@@ -112,6 +114,9 @@ function render(): void {
     sourceElement.textContent = sourceLabel(data);
     noticeElement.hidden = notice === null;
     noticeElement.textContent = notice ?? '';
+    appElement.dataset.vscodeContext = JSON.stringify(
+        buildTimelineWebviewContext(range, viewport, domain)
+    );
 
     const hasSelection = range !== null;
     zoomSelectionButton.disabled = !hasSelection;
@@ -137,7 +142,11 @@ function render(): void {
             list: pointsList
         },
         data,
-        range,
+        {
+            range,
+            viewport,
+            domain
+        },
         (id) => {
             postMessage({ type: 'itemActivated', id });
         }
@@ -314,13 +323,27 @@ function handleHostMessage(message: HostToWebviewMessage): void {
             resetZoom();
             break;
         }
+        case 'zoomIn': {
+            zoomBy(0.8);
+            break;
+        }
+        case 'zoomOut': {
+            zoomBy(1.25);
+            break;
+        }
         case 'testRequestState': {
+            const context = buildTimelineWebviewContext(range, viewport, domain);
             const state: WebviewTestState = {
                 dataId: data.id,
                 range,
                 viewport,
                 itemsInRange: range === null ? [] : itemsInRange(data.items, range).map((item) => item.id),
                 notice,
+                context: {
+                    webviewSection: context.webviewSection,
+                    timelineHasSelection: context.timelineHasSelection,
+                    timelineZoomed: context.timelineZoomed
+                },
                 canvasSizes: {
                     main: {
                         width: timelineCanvas.clientWidth,
@@ -411,6 +434,7 @@ function handleKeydown(event: KeyboardEvent): void {
 }
 
 function boot(): void {
+    appElement = getElement('app');
     titleElement = getElement('data-title');
     sourceElement = getElement('data-source');
     noticeElement = getElement('notice');
