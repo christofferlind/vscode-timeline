@@ -4,14 +4,14 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 
 - **Extension ID:** `local.vscode-timeline`
 - **Requires:** VS Code 1.110.0 or newer (`^1.110.0`)
-- **Version:** 0.3.0
+- **Version:** 0.5.1
 
 ## Features
 
 - **Single Timeline view in the bottom panel** — a custom panel view container (`vscodeTimeline`, titled "Timeline") holds one webview view (`vscodeTimeline.timelineView`). It updates live and keeps its context while hidden.
-- **Canvas trace rendering** — lanes are derived from the data in order of first appearance. Items are drawn as labeled blocks (colors from `color` or a deterministic per-lane palette) over a time axis with nice 1/2/5 ticks labeled in `ns`, `µs`, `ms`, or `s`, dashed vertical grid lines, and a bottom overview/minimap showing all items and the current viewport.
+- **Canvas trace rendering** — lanes are derived from the data in order of first appearance. Items are drawn as labeled blocks (colors from `color` or a deterministic per-lane palette) over a time axis with nice 1/2/5 ticks labeled in `ns`, `µs`, `ms`, or `s`, dashed vertical grid lines, and a bottom overview/minimap showing all items and the selected range. The detail timeline does not draw a selection overlay; selected ranges are shown in the overview.
 - **Three data sources** — the built-in Sample Trace loaded on demand from the view title or right-click context menu, timestamped lines or JSON parsed from the active editor selection, and the public extension API.
-- **Zoom box (time range) selection** — draw a time range directly on the main timeline or the overview; slide the box horizontally by dragging inside it; drag its left/right handles to resize it; double-click the box (or use the **Zoom to selection** button / `Enter`) to zoom to it; mouse wheel zooms around the cursor (`Shift`+wheel pans); `+`, `-`, and `0` provide keyboard zoom/Fit; **Fit**, **Clear**, `Esc`, and clicking an empty area clear or reset as appropriate.
+- **Time range selection** — draw a time range directly on the main timeline or the overview; the selection box is shown in the overview, and drawing or adjusting it there zooms the main timeline continuously to follow it while dragging; slide the box horizontally by dragging inside it; drag its left/right handles to resize it; double-click the box (or use the **Zoom to selection** button / `Enter`) to zoom to it; mouse wheel zooms around the cursor (`Shift`+wheel pans); `+`, `-`, and `0` provide keyboard zoom/Fit; **Fit**, **Clear**, `Esc`, and clicking an empty area clear or reset as appropriate.
 - **Cross-view selection feedback** — data points overlapping the drawn range are highlighted in the main timeline (other items are dimmed), listed in the **Points in range** side pane, highlighted in the overview (other items are dimmed), reflected in the status bar, exposed through API events and the `vscodeTimeline.hasSelection` context key, and highlighted on their source lines in visible editors when the items carry source line numbers (such as line-based editor selections).
 - **Context menus and zoom commands** — right-click anywhere in the Timeline view for a native VS Code context menu with **Zoom to Item** (on point rows), **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, **Reveal Item in Editor** (on point rows with source lines), and **Load Sample Trace**. Selection-only entries appear when a range is selected, and point-row entries appear on the **Points** pane. The Timeline view title menu also exposes the zoom, selection, and sample-trace commands.
 - **Follow editor selection setting** — `vscodeTimeline.followEditorSelection` (default `true`) controls whether the active editor selection feeds the view. Toggling it applies immediately to the data, view, status bar, and editor highlights.
@@ -94,9 +94,12 @@ The whole selection must be valid JSON: either a top-level array `[...]` or an o
 
 | Action | Where | Behavior |
 | --- | --- | --- |
-| Drag on empty area | Main timeline or overview | Draws a new time range ("zoom box") with a live preview; releasing commits the selection. The main timeline maps to the current zoomed viewport; the overview maps to the full data domain. |
-| Drag inside the box | Main timeline or overview | Slides the selection horizontally while keeping its width, clamped to the data domain. |
-| Drag left/right handle | Main timeline or overview | Resizes the selection's start or end edge (minimum span enforced, clamped to the data domain). |
+| Drag on empty area | Main timeline | Draws a new time range with a live preview shown in the overview; releasing commits the selection. Maps to the current zoomed viewport. |
+| Drag on empty area | Overview | Draws a new time range with a live preview in the overview; the main timeline zooms continuously to follow the box while dragging, and releasing commits the selection. Maps to the full data domain. |
+| Drag inside the box | Main timeline | Slides the selection horizontally while keeping its width, clamped to the data domain. |
+| Drag inside the box | Overview | Slides the selection horizontally while keeping its width, clamped to the data domain; the main timeline zooms continuously to follow the moved box. |
+| Drag left/right handle | Main timeline | Resizes the selection's start or end edge (minimum span enforced, clamped to the data domain). |
+| Drag left/right handle | Overview | Resizes the selection's start or end edge while the main timeline zooms continuously to follow the resized box. |
 | Double-click inside the box or on a handle | Main timeline or overview | Zooms the viewport to the selected range. |
 | Click empty area | Main timeline or overview | Clears the selection. |
 | Mouse wheel | Main timeline | Zooms in/out around the cursor. (The overview does not handle wheel events.) |
@@ -113,7 +116,7 @@ The whole selection must be valid JSON: either a top-level array `[...]` or an o
 | `-` or `_` | Timeline view focused | Zooms out around the viewport center. |
 | `0` | Timeline view focused | Fits the full data range (clears the zoom). |
 
-Keyboard shortcuts are ignored while typing in input fields and when `Ctrl`, `Meta`, or `Alt` is held. The cursor changes to a grab hand inside the box, horizontal resize arrows over handles, and a crosshair elsewhere. The overview always shows the entire data domain with the current viewport rectangle, and the selection box is drawn in both views.
+Keyboard shortcuts are ignored while typing in input fields and when `Ctrl`, `Meta`, or `Alt` is held. The cursor changes to a grab hand inside the box, horizontal resize arrows over handles, and a crosshair elsewhere. The overview always shows the entire data domain and draws the selection box; the detail timeline does not draw a selection overlay. Drawing or adjusting a box on the overview keeps the main timeline zoomed to that box continuously during the drag; cancelling the drag restores the previous range and viewport.
 
 The Timeline view title bar also has a **...** menu with **Zoom to Selection**, **Clear Zoom**, **Zoom In**, **Zoom Out**, **Clear Selection**, and **Load Sample Trace**. All context-menu entries call the same registered commands, so they stay in sync with the toolbar, keyboard shortcuts, status bar, and extension API.
 

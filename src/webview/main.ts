@@ -166,13 +166,9 @@ function applyUserViewport(nextViewport: TimeRange): void {
     postMessage({ type: 'viewportChanged', viewport });
 }
 
-function zoomToSelection(): void {
-    if (range === null) {
-        return;
-    }
-
+function zoomViewportToRange(targetRange: TimeRange): void {
     domain = getDataDomain(data);
-    const nextViewport = zoomToRange(viewport, range, domain);
+    const nextViewport = zoomToRange(viewport, targetRange, domain);
     if (rangesEqual(viewport, nextViewport)) {
         return;
     }
@@ -180,6 +176,14 @@ function zoomToSelection(): void {
     viewport = nextViewport;
     render();
     postMessage({ type: 'viewportChanged', viewport });
+}
+
+function zoomToSelection(): void {
+    if (range === null) {
+        return;
+    }
+
+    zoomViewportToRange(range);
 }
 
 function resetZoom(): void {
@@ -200,10 +204,21 @@ function zoomBy(factor: number): void {
     applyUserViewport(nextViewport);
 }
 
-function liveRange(nextRange: TimeRange | null): void {
+function liveRange(nextRange: TimeRange | null, nextViewport?: TimeRange): void {
     const currentDomain = getDataDomain(data);
     range = nextRange === null ? null : clampRangeToDomain(nextRange, currentDomain);
+    let viewportChanged = false;
+    if (nextViewport !== undefined) {
+        const clampedViewport = clampViewport(nextViewport, currentDomain);
+        if (!rangesEqual(viewport, clampedViewport)) {
+            viewport = clampedViewport;
+            viewportChanged = true;
+        }
+    }
     render();
+    if (viewportChanged) {
+        postMessage({ type: 'viewportChanged', viewport });
+    }
 }
 
 function commitRange(nextRange: TimeRange | null, source: RangeChangeSource): void {
@@ -474,7 +489,8 @@ function boot(): void {
         getDomain: () => domain,
         liveRange,
         commitRange,
-        zoomToSelection,
+        zoomToRange: zoomViewportToRange,
+        followRangeViewport: false,
         onWheelViewport: applyUserViewport,
         enableWheelZoom: true
     });
@@ -487,7 +503,8 @@ function boot(): void {
         getDomain: () => domain,
         liveRange,
         commitRange,
-        zoomToSelection,
+        zoomToRange: zoomViewportToRange,
+        followRangeViewport: true,
         onWheelViewport: applyUserViewport,
         enableWheelZoom: false
     });

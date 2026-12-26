@@ -213,61 +213,6 @@ function buildLaneLayouts(
     return layouts;
 }
 
-function drawHandle(
-    ctx: CanvasRenderingContext2D,
-    theme: TimelineTheme,
-    edgeX: number,
-    x0: number,
-    x1: number,
-    laneAreaHeight: number
-): void {
-    if (edgeX < x0 || edgeX > x1) {
-        return;
-    }
-    const handleWidth = 6;
-    const handleHeight = Math.min(28, Math.max(10, laneAreaHeight * 0.3));
-    const handleX = edgeX - handleWidth / 2;
-    const handleY = (laneAreaHeight - handleHeight) / 2;
-    roundRectPath(ctx, handleX, handleY, handleWidth, handleHeight, 3);
-    ctx.fillStyle = theme.accent;
-    ctx.fill();
-    ctx.strokeStyle = withAlpha('#000000', 0.25);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-}
-
-function drawSelectionOverlay(
-    ctx: CanvasRenderingContext2D,
-    theme: TimelineTheme,
-    range: TimeRange,
-    viewport: TimeRange,
-    x0: number,
-    x1: number,
-    laneAreaHeight: number
-): void {
-    const selected = normalizeRange(range.start, range.end);
-    const startX = mapTimeToX(selected.start, viewport, x0, x1);
-    const endX = mapTimeToX(selected.end, viewport, x0, x1);
-    const left = Math.max(x0, Math.min(startX, endX));
-    const right = Math.min(x1, Math.max(startX, endX));
-
-    if (right > left) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x0, 0, x1 - x0, laneAreaHeight);
-        ctx.clip();
-        ctx.fillStyle = withAlpha(theme.accent, theme.light ? 0.1 : 0.12);
-        ctx.fillRect(left, 0, right - left, laneAreaHeight);
-        ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(left, 0, right - left, laneAreaHeight);
-        ctx.restore();
-    }
-
-    drawHandle(ctx, theme, startX, x0, x1, laneAreaHeight);
-    drawHandle(ctx, theme, endX, x0, x1, laneAreaHeight);
-}
-
 export function renderMainCanvas(input: MainRenderInput): void {
     const { canvas, data, viewport, range } = input;
     const width = canvas.clientWidth;
@@ -370,9 +315,5 @@ export function renderMainCanvas(input: MainRenderInput): void {
             }
         }
         ctx.restore();
-    }
-
-    if (range !== null) {
-        drawSelectionOverlay(ctx, theme, range, viewport, x0, x1, laneAreaHeight);
     }
 }

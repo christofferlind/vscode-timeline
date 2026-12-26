@@ -5,7 +5,8 @@ import type { RangeDragState } from '../shared/rangeInteraction.js';
 import {
     beginRangeDrag,
     hitTestSelection,
-    isClickGesture,
+    resolveDragViewport,
+    resolveDrawCommit,
     updateRangeDrag
 } from '../shared/rangeInteraction.js';
 import {
@@ -24,9 +25,10 @@ export interface CanvasInteractionOptions {
     getViewport: () => TimeRange;
     getRange: () => TimeRange | null;
     getDomain: () => TimeRange;
-    liveRange: (range: TimeRange | null) => void;
+    liveRange: (range: TimeRange | null, viewport?: TimeRange) => void;
     commitRange: (range: TimeRange | null, source: RangeChangeSource) => void;
-    zoomToSelection: () => void;
+    zoomToRange: (range: TimeRange) => void;
+    followRangeViewport: boolean;
     onWheelViewport: (viewport: TimeRange) => void;
     enableWheelZoom: boolean;
 }
@@ -35,6 +37,7 @@ interface ActiveDrag {
     pointerId: number;
     drag: RangeDragState;
     previousRange: TimeRange | null;
+    previousViewport: TimeRange;
 }
 
 function dragCursor(mode: RangeDragState['mode']): string {
@@ -92,7 +95,8 @@ export function attachCanvasInteractions(options: CanvasInteractionOptions): () 
         activeDrag = {
             pointerId: event.pointerId,
             drag,
-            previousRange: range
+            previousRange: range,
+            previousViewport: options.getViewport()
         };
         try {
             canvas.setPointerCapture(event.pointerId);
@@ -116,7 +120,17 @@ export function attachCanvasInteractions(options: CanvasInteractionOptions): () 
                 options.getDomain()
             );
             if (next !== null) {
-                options.liveRange(next);
+                const nextViewport = resolveDragViewport(
+                    options.getViewport(),
+                    next,
+                    options.getDomain(),
+                    options.followRangeViewport
+                );
+                if (nextViewport === null) {
+                    options.liveRange(next);
+                } else {
+                    options.liveRange(next, nextViewport);
+                }
             }
             canvas.style.cursor = dragCursor(activeDrag.drag.mode);
             event.preventDefault();
@@ -146,16 +160,30 @@ export function attachCanvasInteractions(options: CanvasInteractionOptions): () 
             void error;
         }
         const drag = activeDrag.drag;
+        const previousViewport = activeDrag.previousViewport;
         activeDrag = null;
 
         if (drag.mode === 'draw') {
-            if (isClickGesture(drag, x) || finalRange === null) {
+            const commit = resolveDrawCommit(drag, x, finalRange, options.followRangeViewport);
+            if (commit.range === null) {
                 options.commitRange(null, 'clear');
+                if (
+                    options.followRangeViewport &&
+                    !rangesEqual(options.getViewport(), previousViewport)
+                ) {
+                    options.liveRange(null, previousViewport);
+                }
             } else {
-                options.commitRange(finalRange, 'draw');
+                options.commitRange(commit.range, 'draw');
+                if (commit.zoomViewport) {
+                    options.zoomToRange(commit.range);
+                }
             }
         } else if (finalRange !== null && !rangesEqual(finalRange, drag.baseRange)) {
             options.commitRange(finalRange, drag.mode === 'slide' ? 'slide' : 'resize');
+            if (options.followRangeViewport) {
+                options.zoomToRange(finalRange);
+            }
         }
 
         event.preventDefault();
@@ -168,13 +196,18 @@ export function attachCanvasInteractions(options: CanvasInteractionOptions): () 
         }
 
         const previousRange = activeDrag.previousRange;
+        const previousViewport = activeDrag.previousViewport;
         activeDrag = null;
         try {
             canvas.releasePointerCapture(event.pointerId);
         } catch (error) {
             void error;
         }
-        options.liveRange(previousRange);
+        if (options.followRangeViewport) {
+            options.liveRange(previousRange, previousViewport);
+        } else {
+            options.liveRange(previousRange);
+        }
         updateHoverCursor(relativeX(event));
         event.preventDefault();
     };
@@ -188,7 +221,7 @@ export function attachCanvasInteractions(options: CanvasInteractionOptions): () 
             hitTestSelection(range, x, options.getMappingViewport(), geometry) !== null
         ) {
             event.preventDefault();
-            options.zoomToSelection();
+            options.zoomToRange(range);
         }
     };
 

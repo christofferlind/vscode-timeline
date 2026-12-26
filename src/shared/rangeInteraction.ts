@@ -6,7 +6,8 @@ import {
     normalizeRange,
     rangeSpan,
     resizeRange,
-    slideRange
+    slideRange,
+    zoomToRange
 } from './rangeMath.js';
 
 export type RangeDragMode = 'draw' | 'slide' | 'resize-start' | 'resize-end';
@@ -85,6 +86,37 @@ export function isClickGesture(
     drawThresholdPx = DEFAULT_DRAW_THRESHOLD_PX
 ): boolean {
     return drag.mode === 'draw' && Math.abs(x - drag.startX) < drawThresholdPx;
+}
+
+export interface DrawCommit {
+    range: TimeRange | null;
+    zoomViewport: boolean;
+}
+
+export function resolveDrawCommit(
+    drag: RangeDragState,
+    x: number,
+    finalRange: TimeRange | null,
+    zoomOnDraw: boolean
+): DrawCommit {
+    if (isClickGesture(drag, x) || finalRange === null) {
+        return { range: null, zoomViewport: false };
+    }
+
+    return { range: finalRange, zoomViewport: zoomOnDraw };
+}
+
+export function resolveDragViewport(
+    currentViewport: TimeRange,
+    range: TimeRange,
+    domain: TimeRange,
+    followViewport: boolean
+): TimeRange | null {
+    if (!followViewport) {
+        return null;
+    }
+
+    return zoomToRange(currentViewport, range, domain);
 }
 
 export function updateRangeDrag(

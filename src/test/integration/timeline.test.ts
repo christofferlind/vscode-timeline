@@ -229,10 +229,18 @@ suite('Timeline extension integration', () => {
             { type: 'pointermove', x: xEnd, y: 20 },
             { type: 'pointerup', x: xEnd, y: 20 }
         ]);
-        await waitFor(async () => (await getWebviewState()).range !== null, 3000, 'overview range');
+        await waitFor(
+            async () => {
+                const state = await getWebviewState();
+                return state.range !== null && Math.abs(state.viewport.start - 800e-9) < 1e-9;
+            },
+            3000,
+            'overview range and zoomed viewport'
+        );
 
         const drawn = await getWebviewState();
         approxRange(drawn.range, { start: 800e-9, end: 830e-9 });
+        approxRange(drawn.viewport, { start: 800e-9, end: 830e-9 });
         assert.deepStrictEqual(drawn.itemsInRange, ['sample-3']);
 
         const main = drawn.canvasSizes.main;
@@ -253,7 +261,7 @@ suite('Timeline extension integration', () => {
         );
         approxRange((await getWebviewState()).range, { start: 800e-9, end: 820e-9 });
 
-        const emptyX = timeToX(1000e-9, drawn.viewport, main.width, MAIN_PADDING);
+        const emptyX = timeToX(825e-9, drawn.viewport, main.width, MAIN_PADDING);
         await dispatchPointer('main', [
             { type: 'pointerdown', x: emptyX, y: 40 },
             { type: 'pointerup', x: emptyX, y: 40 }

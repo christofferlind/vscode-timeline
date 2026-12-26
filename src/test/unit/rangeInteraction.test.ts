@@ -7,6 +7,8 @@ import {
     beginRangeDrag,
     hitTestSelection,
     isClickGesture,
+    resolveDragViewport,
+    resolveDrawCommit,
     updateRangeDrag
 } from '../../shared/rangeInteraction.js';
 
@@ -185,6 +187,82 @@ suite('rangeInteraction beginRangeDrag and click detection', () => {
             assert.strictEqual(isClickGesture(drag, 100), false);
             assert.strictEqual(isClickGesture(drag, 101), false);
         }
+    });
+});
+
+suite('rangeInteraction resolveDragViewport', () => {
+    const domain = { start: 0, end: 100 };
+
+    test('returns null when viewport following is disabled', () => {
+        assert.strictEqual(
+            resolveDragViewport({ start: 0, end: 100 }, { start: 20, end: 40 }, domain, false),
+            null
+        );
+    });
+
+    test('zooms the viewport to the dragged range while following', () => {
+        assert.deepStrictEqual(
+            resolveDragViewport({ start: 0, end: 100 }, { start: 20, end: 40 }, domain, true),
+            { start: 20, end: 40 }
+        );
+        assert.deepStrictEqual(
+            resolveDragViewport({ start: 20, end: 40 }, { start: 60, end: 80 }, domain, true),
+            { start: 60, end: 80 }
+        );
+    });
+
+    test('clamps and expands the followed range like zoom-to-selection', () => {
+        assert.deepStrictEqual(
+            resolveDragViewport({ start: 0, end: 100 }, { start: -10, end: 25 }, domain, true),
+            { start: 0, end: 25 }
+        );
+        const tiny = resolveDragViewport(
+            { start: 0, end: 100 },
+            { start: 50, end: 50.00000001 },
+            domain,
+            true
+        );
+        assert.ok(tiny !== null);
+        assertRangeClose(tiny, { start: 49.999950005, end: 50.000050005 }, 1e-9);
+    });
+});
+
+suite('rangeInteraction resolveDrawCommit', () => {
+    const drawDrag: RangeDragState = { mode: 'draw', startX: 100, startTime: 10, baseRange: null };
+
+    test('clears a click gesture without zooming even when zoom on draw is enabled', () => {
+        const finalRange = { start: 10, end: 30 };
+        assert.deepStrictEqual(
+            resolveDrawCommit(drawDrag, 102, finalRange, true),
+            { range: null, zoomViewport: false }
+        );
+        assert.deepStrictEqual(
+            resolveDrawCommit(drawDrag, 100, null, false),
+            { range: null, zoomViewport: false }
+        );
+    });
+
+    test('clears a drag with no range without zooming', () => {
+        assert.deepStrictEqual(
+            resolveDrawCommit(drawDrag, 300, null, true),
+            { range: null, zoomViewport: false }
+        );
+        assert.deepStrictEqual(
+            resolveDrawCommit(drawDrag, 300, null, false),
+            { range: null, zoomViewport: false }
+        );
+    });
+
+    test('commits the drawn range and zooms only when zoom on draw is enabled', () => {
+        const finalRange = { start: 10, end: 30 };
+        assert.deepStrictEqual(
+            resolveDrawCommit(drawDrag, 300, finalRange, true),
+            { range: finalRange, zoomViewport: true }
+        );
+        assert.deepStrictEqual(
+            resolveDrawCommit(drawDrag, 300, finalRange, false),
+            { range: finalRange, zoomViewport: false }
+        );
     });
 });
 

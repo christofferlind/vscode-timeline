@@ -104,11 +104,6 @@ function drawOverlays(ctx: CanvasRenderingContext2D, theme: TimelineTheme, input
     if (width - vx1 > 0) {
         ctx.fillRect(vx1, 0, width - vx1, height);
     }
-    ctx.strokeStyle = withAlpha(theme.foreground, 0.55);
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 3]);
-    ctx.strokeRect(vx0 + 0.5, 0.5, Math.max(0, vx1 - vx0 - 1), height - 1);
-    ctx.setLineDash([]);
 
     if (input.range === null) {
         return;
