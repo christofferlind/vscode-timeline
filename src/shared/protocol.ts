@@ -8,7 +8,8 @@ export type RangeChangeSource =
     | 'keyboard'
     | 'host'
     | 'api'
-    | 'editor';
+    | 'editor'
+    | 'provider';
 
 export interface HydrateMessage {
     type: 'hydrate';
@@ -131,6 +132,7 @@ export interface WebviewTestState {
     viewport: TimeRange;
     itemsInRange: string[];
     notice: string | null;
+    sourceLabel?: string;
     context: WebviewContextState;
     canvasSizes: {
         main: TestCanvasSize;
@@ -189,7 +191,8 @@ const RANGE_CHANGE_SOURCES = new Set([
     'keyboard',
     'host',
     'api',
-    'editor'
+    'editor',
+    'provider'
 ]);
 
 export function isRangeChangeSource(value: unknown): value is RangeChangeSource {
@@ -297,6 +300,7 @@ export function isWebviewToHostMessage(value: unknown): value is WebviewToHostMe
                 Array.isArray(state.itemsInRange) &&
                 state.itemsInRange.every((itemId) => typeof itemId === 'string') &&
                 (state.notice === null || typeof state.notice === 'string') &&
+                (state.sourceLabel === undefined || typeof state.sourceLabel === 'string') &&
                 isWebviewContextState(state.context) &&
                 isCanvasSize(state.canvasSizes.main) &&
                 isCanvasSize(state.canvasSizes.overview)

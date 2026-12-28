@@ -8,6 +8,7 @@ import type {
     WebviewToHostMessage
 } from '../shared/protocol.js';
 import { isHostToWebviewMessage } from '../shared/protocol.js';
+import { formatSourceLabel } from '../shared/sourceLabel.js';
 import {
     clampRangeToDomain,
     clampViewport,
@@ -34,13 +35,6 @@ interface VsCodeApi {
 declare function acquireVsCodeApi(): VsCodeApi;
 
 const vscode = acquireVsCodeApi();
-
-const sourceLabels: Record<string, string> = {
-    sample: 'Sample trace',
-    selection: 'Editor selection',
-    api: 'Extension API',
-    empty: 'No data'
-};
 
 let data: TimelineData = {
     id: '',
@@ -100,10 +94,6 @@ function getElement<T extends HTMLElement>(id: string): T {
     return element as T;
 }
 
-function sourceLabel(timelineData: TimelineData): string {
-    return sourceLabels[timelineData.sourceKind] ?? 'Timeline';
-}
-
 function render(): void {
     domain = getDataDomain(data);
     viewport = clampViewport(viewport, domain);
@@ -112,7 +102,7 @@ function render(): void {
     }
 
     titleElement.textContent = data.title || 'Timeline';
-    sourceElement.textContent = sourceLabel(data);
+    sourceElement.textContent = formatSourceLabel(data);
     noticeElement.hidden = notice === null;
     noticeElement.textContent = notice ?? '';
     appElement.dataset.vscodeContext = JSON.stringify(
@@ -355,6 +345,7 @@ function handleHostMessage(message: HostToWebviewMessage): void {
                 viewport,
                 itemsInRange: range === null ? [] : itemsInRange(data.items, range).map((item) => item.id),
                 notice,
+                sourceLabel: formatSourceLabel(data),
                 context: {
                     webviewSection: context.webviewSection,
                     timelineHasSelection: context.timelineHasSelection,

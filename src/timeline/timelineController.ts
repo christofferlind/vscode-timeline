@@ -8,7 +8,7 @@ import {
     rangesEqual
 } from '../shared/rangeMath.js';
 
-export type ChangeOrigin = 'host' | 'webview' | 'api' | 'editor';
+export type ChangeOrigin = 'host' | 'webview' | 'api' | 'editor' | 'provider';
 export type ChangeReason = 'data' | 'range' | 'viewport' | 'notice';
 
 export interface TimelineChangeEvent {
@@ -77,6 +77,10 @@ function defaultRangeSource(range: TimeRange | null, origin: ChangeOrigin): Rang
         return 'editor';
     }
 
+    if (origin === 'provider') {
+        return 'provider';
+    }
+
     return 'host';
 }
 
@@ -142,7 +146,14 @@ export class TimelineController {
         this.viewport = null;
         this.notice = options?.notice ?? null;
         const origin = options?.origin ?? 'host';
-        const source: RangeChangeSource = origin === 'api' ? 'api' : origin === 'editor' ? 'editor' : 'host';
+        let source: RangeChangeSource = 'host';
+        if (origin === 'api') {
+            source = 'api';
+        } else if (origin === 'editor') {
+            source = 'editor';
+        } else if (origin === 'provider') {
+            source = 'provider';
+        }
         this.emitChange('data', origin, source, true, !rangesEqual(previousRange, this.range));
     }
 

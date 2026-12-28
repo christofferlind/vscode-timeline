@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+### Added
+
+- A public time-window service for other extensions: they can read and subscribe to the selected time window, set or clear it programmatically, and filter their own data by it. Programmatic selection changes update the Timeline view, overview, points pane, status bar, context flags, and editor line highlights.
+- A data-provider extension point: other extensions can register providers that turn one or more resources (for example GPX files) into timeline data, list and watch registered providers, and ask Timeline to show resources with clear handled, unhandled, cancelled, and error results.
+- Provider-contributed data appears everywhere the built-in sources do, with a source label showing the providing extension's name.
+- Cooperative cancellation and last-writer-wins handling when several data loads overlap, so a slower provider cannot overwrite newer data.
+- Complete extension API reference and external provider/consumer quick-start documentation, plus refreshed README coverage of all data sources and extension-facing features.
+
 ## 0.2.0
 
 ### Added

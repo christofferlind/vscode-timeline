@@ -15,7 +15,12 @@ export interface TimelineItem {
     sourceUri?: string;
 }
 
-export type TimelineSourceKind = 'sample' | 'selection' | 'api' | 'empty';
+export interface TimelineDataProviderInfo {
+    id: string;
+    displayName: string;
+}
+
+export type TimelineSourceKind = 'sample' | 'selection' | 'api' | 'empty' | 'provider';
 
 export interface TimelineData {
     id: string;
@@ -24,6 +29,7 @@ export interface TimelineData {
     domain?: TimeRange;
     sourceKind: TimelineSourceKind;
     sourceUri?: string;
+    provider?: TimelineDataProviderInfo;
 }
 
 export interface TimelineSnapshot {

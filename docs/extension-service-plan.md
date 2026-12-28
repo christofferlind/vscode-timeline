@@ -1,6 +1,6 @@
 # Implementation Plan: Extension Service for Time-Window Sharing and Contributed Timeline Data
 
-Status: Ready for implementation
+Status: Complete
 Last updated: 2026-12-28
 Repository: `local.vscode-timeline`
 Audience: the implementing LLM and the sub-agents it spawns
@@ -508,12 +508,12 @@ Status values: `pending` → `in_progress` → `complete` (or `blocked` with rea
 
 | Work package | Sub-agent | Status | Started | Completed | Changed files / tests / notes |
 | --- | --- | --- | --- | --- | --- |
-| WP0 — Contracts, source kind, labels | `contracts` | pending | | | |
-| WP1 — Pure data-provider registry | `registry` | pending | | | |
-| WP2 — Public API and activation wiring | `api` | pending | | | |
-| WP3 — Integration tests | `integration-tests` | pending | | | |
-| WP4 — Documentation and version metadata | `docs-version` | pending | | | |
-| WP5 — Integration and final verification | coordinator | pending | | | |
+| WP0 — Contracts, source kind, labels | `contracts` | complete | 2026-12-28 | 2026-12-28 | files: timelineTypes.ts 40, protocol.ts 367, sourceLabel.ts 32 (new), apiTypes.ts 82 (new), dataValidation.ts 181, statusText.ts 37, webview/main.ts 547, protocol.test.ts 397, providerData.test.ts 488 (new); compile+lint+test pass (307 passing) incl. coordinator gate; no defects |
+| WP1 — Pure data-provider registry | `registry` | complete | 2026-12-28 | 2026-12-28 | files: dataProviderRegistry.ts 522 (new), dataProviderRegistry.test.ts 585 (new); compile+lint+test pass (337 passing) incl. coordinator gate; no runtime vscode import; no defects |
+| WP2 — Public API and activation wiring | `api` | complete | 2026-12-28 | 2026-12-28 | files: timelineApiCore.ts 588 (new), api.ts 63, extension.ts 247, timelineController.ts 226, timelineApiCore.test.ts 537, timelineApiCoreLifecycle.test.ts 354, timelineApiCoreShowResources.test.ts 594, timelineApiCoreCancellation.test.ts 584, timelineControllerProvider.test.ts 164; compile+lint+test pass (402 passing) incl. coordinator gate; no runtime vscode import in core; no defects |
+| WP3 — Integration tests | `integration-tests` | complete | 2026-12-28 | 2026-12-28 | files: extensionApi.test.ts 462 (new), dataProviders.test.ts 573 (new), dataProviderErrors.test.ts 489 (new), dataProviderCancellation.test.ts 363 (new); integrationHelpers.ts and timeline.test.ts unchanged; compile+lint+unit(402)+test:vscode(42 passing) pass; captured log clean (no extension errors/warnings; OutputChannel `[provider:` lines documented per negative test); no source defects |
+| WP4 — Documentation and version metadata | `docs-version` | complete | 2026-12-28 | 2026-12-28 | files: README.md 366, docs/extension-api.md 409 (new), package.json version 0.7.0, package-lock.json root+packages[""] 0.7.0; compile+lint+test pass (402 incl. version-sync); CHANGELOG untouched |
+| WP5 — Integration and final verification | coordinator | complete | 2026-12-28 | 2026-12-28 | reviewed diffs (owned files only, timeline.test.ts unchanged, no GPX in src, no deps, no any/@ts-ignore, docs GPX activation snippet fixed); added 3 coverage tests (timelineApiCoreEdges.test.ts 120, lifecycle reveal, registry throwing-id); serial verification: compile+lint pass, clean:test+test 405 passing, coverage 98.15% stmts (timelineApiCore 94.89/90.65 branch, dataProviderRegistry 95.97/94.94), test:vscode 42 passing with clean captured log; all files <600; version 0.7.0 synced; CHANGELOG 0.7.0 entry added after user confirmation |
 
 ### Deviations & decisions
 
@@ -526,20 +526,21 @@ Status values: `pending` → `in_progress` → `complete` (or `blocked` with rea
 - (2026-12-28 plan review — testability architecture): extract all `TimelineApi`/provider/`showResources`/disposal logic into pure `src/services/timelineApiCore.ts` with injected `CancellationSource` factory, `reveal`, and logger; `src/services/api.ts` becomes a thin runtime-`vscode` adapter. The frozen public contract is unchanged. This enables plain-Mocha unit coverage for selection events, provider wiring, the full `showResources` state machine, concurrency/superseding, and API-handle disposal (previously code-review-only), keeps `api.ts` small, and adds `timelineApiCore.test.ts` + `timelineApiCoreShowResources.test.ts`. Cancellation predicate checks the per-call canceled flag/request id first and short-circuits before reading `token.isCancellationRequested` so disposed tokens are never read. WP3 may split new integration tests into additional owned files to respect the 600-line limit.
 - (2026-12-28 plan review — contract hardening): `onDidChangeData`/`onDidChangeSelection` fan-out gains per-listener exception isolation (`Timeline API listener failed: <detail>`); `api.setData` supersedes in-flight `showResources` calls (single shared surface, last-writer-wins across extensions, documented); `setSelection` returns boolean (true accepted — applied/already-equal/exact `null`; false ignored); returned objects documented as read-only internal references; consumer pattern corrected to subscribe-then-read; `<detail>` defined once in 3.4; unknown-provider message quoting unified; WP2 may add `timelineApiCore*.test.ts` files to stay under 600 lines; WP4's package.json/package-lock edits gated behind WP3's verification runs; coordinator phase gates added; `followEditorSelection`/provider coexistence pinned as intended in 3.6; plan line-budget guidance added.
 - (2026-12-28 plan review — edge-case corrections): `setSelection` snapshots/validates `isTimeRange` in try/catch before `clampRangeToDomain` (reversed/throwing input rejected), returns `false` after disposal; post-disposal `showResources` validates input first (empty `unhandled`/malformed `error`/valid non-empty `cancelled`) and `reveal()` resolves without invoking injected reveal; `setData` guards reads/normalization (malformed/throwing input no-op, no supersede) before superseding; host/editor-origin controller data changes also supersede not-yet-applied `showResources` calls; each `canHandle`/`provideData` gets a fresh resource array copy and step-1 `toString()` strings are cached and passed as optional `buildData(..., resourceStrings?)`; post-await cancellation is checked before normalization/logging; applied calls are non-cancellable and await reveal, returning `shown` even if superseded/disposed during reveal; unexpected exceptions return `{status:'error',message:<detail>}` (logged with provider/global template), `context.log` coercion failure logs `[provider:<id>] [unprintable log message]`; registry uses deterministic validation messages, retains trimmed metadata snapshots across unregister (by provider identity) for `buildData`, returns inert `onDidChange` and `undefined` `get` after dispose; API listener fan-out uses snapshot iteration; WP1–WP5 tests/docs updated accordingly.
+- (2026-12-28 WP5): coordinator added coverage tests directly (`timelineApiCoreEdges.test.ts` 120 for superseding during contributed normalization, lifecycle reveal-delegation test, registry direct-call throwing-id test) and fixed `docs/extension-api.md` GPX quick-start (register provider once on activation, not inside the command); no production behavior changed after WP2; WP3/WP4 completed with split integration/docs files under 600.
 
 ### Verification log
 
-- [ ] `npm run compile`
-- [ ] `npm run lint`
-- [ ] Phase gate after each work package (coordinator-run serial `npm run compile` + `npm run test`)
-- [ ] `npm run clean:test`
-- [ ] `npm run test`
-- [ ] `npm run test:coverage` (pure-module coverage incl. `timelineApiCore`; thin vscode adapter wiring covered by integration/code review)
-- [ ] `npm run test:vscode` (full extension-host output captured/inspected for errors/warnings/stack traces and `[provider:` logs; only documented negative-test lines expected)
-- [ ] `wc -l` on all changed files, `README.md`, `docs/extension-api.md`, and this plan (< 600 lines)
-- [ ] Version `0.7.0` synchronized in `package.json` and `package-lock.json`; README/docs accurate; no GPX code in `src/`; no production deps
+- [x] `npm run compile` — pass (0.7.0, host+webview)
+- [x] `npm run lint` — pass (0 errors)
+- [x] Phase gate after each work package (coordinator-run serial `npm run compile` + `npm run test`): WP0 pass (307), WP1 pass (337), WP2 pass (402); WP3/WP4 covered by WP5 serial runs
+- [x] `npm run clean:test` — pass (405 passing)
+- [x] `npm run test` — pass (405 passing)
+- [x] `npm run test:coverage` — 405 passing; pure-module coverage: timelineApiCore 94.89% stmts/90.65% branch, dataProviderRegistry 95.97%/94.94%, sourceLabel+dataValidation+statusText+protocol+timelineController 100%; thin vscode adapters covered by integration/code review
+- [x] `npm run test:vscode` — 42 passing, exit 0; captured log `/tmp/wp5-vscode-test.log` inspected: no extension errors/warnings/stack traces (only unrelated VS Code AgentHost/MCP/url.parse noise); OutputChannel `[provider:` lines are not forwarded by vscode-test and are documented per WP3 negative test
+- [x] `wc -l` on all changed files, `README.md`, `docs/extension-api.md`, and this plan (< 600 lines): max 594 (timelineApiCoreShowResources.test.ts), registry test 589, core 588, README 366, docs 408, plan 547
+- [x] Version `0.7.0` synchronized in `package.json` and `package-lock.json`; README/docs accurate; no GPX code in `src/` (tests/docs only); no production deps; `timeline.test.ts` unchanged; no `any`/`@ts-ignore`; CHANGELOG 0.7.0 entry added after explicit user confirmation
 
 ### Changelog decision
 
-- User asked about updating `CHANGELOG.md`: pending
-- `CHANGELOG.md` edited: no (only after explicit user confirmation)
+- User asked about updating `CHANGELOG.md`: yes — confirmed on 2026-12-28 via question prompt after version bump to 0.7.0
+- `CHANGELOG.md` edited: yes — added concise non-technical 0.7.0 entry (first commit fallback used; no version tags exist)

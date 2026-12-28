@@ -1,4 +1,5 @@
 import type { TimeRange, TimelineData } from '../shared/timelineTypes.js';
+import { formatSourceLabel } from '../shared/sourceLabel.js';
 import { itemsInRange } from '../shared/rangeMath.js';
 import { formatTimeRange } from '../shared/timeMath.js';
 
@@ -17,18 +18,7 @@ export function formatStatusBarText(data: TimelineData, range: TimeRange | null)
 }
 
 export function formatDataSubtitle(data: TimelineData): string {
-    switch (data.sourceKind) {
-        case 'sample':
-            return 'Sample trace';
-        case 'selection':
-            return 'Editor selection';
-        case 'api':
-            return 'Extension API';
-        case 'empty':
-            return 'No data';
-        default:
-            return 'Timeline';
-    }
+    return formatSourceLabel(data);
 }
 
 export function buildStatusTooltip(data: TimelineData, range: TimeRange | null): string {

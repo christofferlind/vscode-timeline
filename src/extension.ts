@@ -13,11 +13,42 @@ import { isTestPointerEvent, isTimeRange } from './shared/protocol.js';
 import type { HostToWebviewMessage } from './shared/protocol.js';
 import { fitDomain, zoomToItem } from './shared/rangeMath.js';
 
-export type { TimelineApi, TimelineSelectionEvent } from './services/api.js';
+export type {
+    TimelineApi,
+    TimelineSelectionEvent,
+    TimelineDataProviderContext,
+    ContributedTimelineItem,
+    ContributedTimelineData,
+    TimelineDataProvider,
+    ShowResourcesOptions,
+    ShowResourcesResult,
+    TimelineDataProviderInfo,
+    TimeRange,
+    TimelineItem,
+    TimelineData,
+    TimelineSourceKind,
+    RangeChangeSource
+} from './services/api.js';
 
 export function activate(context: vscode.ExtensionContext): TimelineApi {
     const outputChannel = vscode.window.createOutputChannel('Timeline');
-    context.subscriptions.push(outputChannel);
+    let outputChannelDisposed = false;
+    context.subscriptions.push({
+        dispose: () => {
+            outputChannelDisposed = true;
+            outputChannel.dispose();
+        }
+    });
+    const logToOutputChannel = (message: string): void => {
+        if (outputChannelDisposed) {
+            return;
+        }
+        try {
+            outputChannel.appendLine(message);
+        } catch {
+            return;
+        }
+    };
 
     const controller = new TimelineController({ initialData: createEmptyTimelineData() });
 
@@ -73,7 +104,8 @@ export function activate(context: vscode.ExtensionContext): TimelineApi {
         controller,
         reveal: async () => {
             await vscode.commands.executeCommand('workbench.view.extension.vscodeTimeline');
-        }
+        },
+        log: logToOutputChannel
     });
 
     const sendWebviewCommand = async (message: HostToWebviewMessage): Promise<void> => {

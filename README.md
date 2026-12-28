@@ -4,13 +4,15 @@ An offline VS Code extension for inspecting time-based data on a canvas timeline
 
 - **Extension ID:** `local.vscode-timeline`
 - **Requires:** VS Code 1.110.0 or newer (`^1.110.0`)
-- **Version:** 0.6.0
+- **Version:** 0.7.0
 
 ## Features
 
 - **Single Timeline view in the bottom panel** — a custom panel view container (`vscodeTimeline`, titled "Timeline") holds one webview view (`vscodeTimeline.timelineView`). It updates live and keeps its context while hidden.
 - **Canvas trace rendering** — lanes are derived from the data in order of first appearance. Items are drawn as labeled blocks (colors from `color` or a deterministic per-lane palette) over a time axis with nice 1/2/5 ticks labeled in `ns`, `µs`, `ms`, or `s`, dashed vertical grid lines, and a bottom overview/minimap showing all items and the selected range. The detail timeline does not draw a selection overlay; selected ranges are shown in the overview.
-- **Three data sources** — the built-in Sample Trace loaded on demand from the view title or right-click context menu, timestamped lines or JSON parsed from the active editor selection, and the public extension API.
+- **Multiple data sources** — the built-in Sample Trace loaded on demand from the view title or right-click context menu, timestamped lines or JSON parsed from the active editor selection, the public extension API, and data contributed by other extensions through registered data providers (for example, a separate GPX extension without any GPX code in Timeline).
+- **Public time-window service** — other extensions can read and subscribe to the selected time window (`apiVersion: 1`), set or clear it programmatically, and filter their own data. See [docs/extension-api.md](docs/extension-api.md).
+- **Data-provider extension point** — other extensions register providers (`registerDataProvider`, `getDataProviders`, `onDidChangeDataProviders`) and ask Timeline to show one or more resources (`showResources`) with deterministic provider selection, cooperative cancellation, structured `shown`/`unhandled`/`cancelled`/`error` results, and UI labels derived from provider metadata.
 - **Time range selection** — draw a time range directly on the main timeline or the overview; the selection box is shown in the overview, and drawing or adjusting it there zooms the main timeline continuously to follow it while dragging; slide the box horizontally by dragging inside it; drag its left/right handles to resize it; double-click the box (or use the **Zoom to selection** button / `Enter`) to zoom to it; mouse wheel zooms around the cursor (`Shift`+wheel pans); `+`, `-`, and `0` provide keyboard zoom/Fit; **Fit**, **Clear**, `Esc`, and clicking an empty area clear or reset as appropriate.
 - **Cross-view selection feedback** — data points overlapping the drawn range are highlighted in the main timeline (other items are dimmed), listed in the **Points in range** side pane, highlighted in the overview (other items are dimmed), reflected in the status bar, exposed through API events and the `vscodeTimeline.hasSelection` context key, and highlighted on their source lines in visible editors when the items carry source line numbers (such as line-based editor selections).
 - **Context menus and zoom commands** — right-click anywhere in the Timeline view for a native VS Code context menu with **Zoom to Item** (on point rows), **Zoom to Selection**, **Zoom In**, **Zoom Out**, **Clear Zoom**, **Clear Selection**, **Reveal Item in Editor** (on point rows with source lines), **Load Sample Trace**, and **Clear Data**. Selection-only entries appear when a range is selected, and point-row entries appear on the **Points** pane. The Timeline view title menu also exposes the zoom, selection, sample-trace, and clear-data commands.
@@ -38,7 +40,7 @@ Run **Timeline: Clear Data** from the Command Palette, the Timeline view title m
 With `vscodeTimeline.followEditorSelection` enabled, select text in any text editor — including untitled buffers and plain-text documents — and the Timeline view updates automatically. Parsing runs JSON first and timestamped lines second.
 
 - Parsed selection data is labelled `Selection: <file name>` in the view and uses the source subtitle **Editor selection**.
-- Clearing the selection, switching to an editor without a selection, or selecting text with no parseable items falls back to the empty timeline if the view was showing selection data. API-provided data is left alone in that case.
+- Clearing the selection, switching to an editor without a selection, or selecting text with no parseable items falls back to the empty timeline if the view was showing selection data. API- and provider-provided data are left alone in that case; however, a parseable active editor selection can replace provider data while `vscodeTimeline.followEditorSelection` is enabled.
 - Source line numbers are the actual lines in the document, offset from where the selection starts (selecting lines 5–7 yields source lines 5–7). Line-based items get source line numbers; JSON items do not.
 
 #### Timestamped lines
@@ -132,7 +134,7 @@ When a range is active, every item that overlaps it (inclusive of endpoints) is 
 - **Points side pane:** the header reads `Points in range (M / N)` and lists the selected items sorted by start time, each with its color swatch, label, `lane · start – end`, and an `L<line>` badge when a valid 1-based integer source line exists. Without a range, the header reads `All points (N)` and all items are listed. Clicking a row opens the source document and scrolls its source line into view without changing the editor selection, when the item has a source line and a source URI (on the item or the dataset).
 - **Status bar:** an item on the right shows `Timeline: N points` when no range is active, or `Timeline: M of N points · <start> – <end>` when a range is active (with singular `point` when N is 1; times are formatted automatically in ns/µs/ms/s). Its tooltip shows the data title, source, total points, selection count/range, and `Click to focus the Timeline view.` Clicking the item runs `vscodeTimeline.focus`. The status bar updates immediately when data or selection changes.
 - **Source editor lines:** selected items with valid 1-based integer source line numbers highlight their whole line in visible editors for that document, using the theme's find-match background and overview ruler color. Highlights update when the range or data changes and disappear when the selection is cleared. This applies to line-based selections (and to API data that supplies an integer `sourceLine` plus a source URI on the item or dataset).
-- **Extension-facing signals:** `onDidChangeSelection` fires with the range, selected items, and change source; the context key `vscodeTimeline.hasSelection` is set to `true`/`false` for use in `when` clauses.
+- **Extension-facing signals:** `onDidChangeSelection` fires with the range, selected items, change source, `dataId`, and `windowChanged`; the context key `vscodeTimeline.hasSelection` is set to `true`/`false` for use in `when` clauses.
 
 ### `vscodeTimeline.followEditorSelection`
 
@@ -172,173 +174,131 @@ Toggling the setting re-synchronizes immediately: disabling it swaps selection-b
 
 ## Extension API
 
-Activating the extension returns a `TimelineApi`. Get it from another extension (or the Developer Console) with:
+Activating the extension returns a `TimelineApi` (`apiVersion: 1`) that is both the time-window service and the data-provider extension point. Get it from another extension with:
 
 ```ts
-const api = await vscode.extensions
-    .getExtension('local.vscode-timeline')
-    ?.activate();
+import * as vscode from 'vscode';
+import type { TimelineApi } from './timelineApiTypes'; // copy declarations from docs/extension-api.md
+
+const api = await vscode.extensions.getExtension<TimelineApi>('local.vscode-timeline')?.activate();
 ```
 
-### Types
-
-```ts
-interface TimeRange {
-    start: number; // seconds
-    end: number;   // seconds
-}
-
-interface TimelineItem {
-    id: string;
-    label: string;
-    lane: string;
-    start: number; // seconds
-    end: number;   // seconds
-    color?: string;
-    category?: string;
-    sourceLine?: number; // 1-based integer document line
-    sourceUri?: string;
-}
-
-interface TimelineData {
-    id: string;
-    title: string;
-    items: TimelineItem[];
-    domain?: TimeRange;
-    sourceKind: 'sample' | 'selection' | 'api' | 'empty';
-    sourceUri?: string;
-}
-
-type RangeChangeSource =
-    | 'draw'
-    | 'slide'
-    | 'resize'
-    | 'clear'
-    | 'keyboard'
-    | 'host'
-    | 'api'
-    | 'editor';
-
-interface TimelineSelectionEvent {
-    range: TimeRange | null;
-    items: TimelineItem[];
-    source: RangeChangeSource;
-}
-
-interface TimelineApi {
-    setData(data: TimelineData): void;
-    getData(): TimelineData;
-    getSelection(): TimeRange | null;
-    getSelectedItems(): TimelineItem[];
-    clearSelection(): void;
-    onDidChangeData(listener: (data: TimelineData) => void): vscode.Disposable;
-    onDidChangeSelection(listener: (selection: TimelineSelectionEvent) => void): vscode.Disposable;
-    reveal(): Thenable<void>;
-}
-```
+- A consuming extension may declare `"extensionDependencies": ["local.vscode-timeline"]` in its own manifest so Timeline activates first (optional; recommended for providers).
+- Consumers that may load before Timeline 0.7.0 should guard at runtime: `if (!api || api.apiVersion !== 1) { return; }`.
+- All public types and the full copy-paste declarations live in **[docs/extension-api.md](docs/extension-api.md)** (including `ContributedTimelineItem` with optional `id`/`label`/`lane`, `TimelineSourceKind`, `RangeChangeSource`, `TimelineSelectionEvent`, provider types, and `ShowResourcesResult`). `src/extension.ts` re-exports every public type.
 
 ### Methods
 
 | Method | Description |
 | --- | --- |
-| `setData(data)` | Replaces the timeline data, resets the selection range, and fits the viewport to the new data. Input is validated and normalized: malformed items are dropped, missing labels become `Item N`, missing lanes become `Events`, reversed ranges are swapped, and duplicate IDs are made unique. **`sourceKind` is always normalized to `'api'`** regardless of the value passed. Missing/blank `title` defaults to `Timeline API`, and missing/blank `id` defaults to `timeline-data`. If `domain` is omitted, the domain is derived from item extents. |
-| `getData()` | Returns the current normalized `TimelineData` (which may be sample, selection, API, or empty timeline data). |
-| `getSelection()` | Returns the current selected `TimeRange` in seconds, or `null` when nothing is selected. |
-| `getSelectedItems()` | Returns the items overlapping the current range (inclusive of endpoints), sorted by start time; returns an empty array when no range is selected. |
-| `clearSelection()` | Clears the current range selection. |
+| `apiVersion` | Literal `1`. |
+| `setData(data)` | Replaces the timeline data, resets selection and viewport, and fits the view. Normalizes input: drops malformed items, defaults labels to `Item N` and lanes to `Events`, swaps reversed item ranges, makes duplicate IDs unique, forces **`sourceKind: 'api'`**, defaults blank `title` to `Timeline API` and blank `id` to `timeline-data`, and drops provider metadata. Omitted `domain` is derived from item extents. Malformed or throwing input is a no-op (no supersede, state change, or event). Supersedes not-yet-applied `showResources` calls. |
+| `getData()` | Returns the current normalized `TimelineData` (sample, selection, API, empty, or provider data). Shared reference — read-only. |
+| `getSelection()` | Returns a fresh copy of the current selected `TimeRange` in seconds, or `null`. |
+| `getSelectedItems()` | Returns a fresh array of items overlapping the current range (inclusive of endpoints) in `itemsInRange` order; empty when no range is selected. |
+| `setSelection(range)` | `null` clears the selection. Valid `{ start, end }` (finite, `start < end`) is clamped to the data domain and applied (source `api`), updating all UI surfaces and emitting a selection event. Returns `true` when accepted (applied/already equal/exact `null`) and `false` when ignored (malformed, throwing read, reversed, equal ends, no positive overlap, or API disposed). Validation happens before clamping, so reversed or out-of-domain input never clears an active selection. Repeated/equal ranges (within `rangesEqual` tolerance `1e-12` of the span) are no-ops. |
+| `clearSelection()` | Clears the current range selection (no event when already `null`). |
 | `onDidChangeData(listener)` | Fires with the new `TimelineData` whenever data changes. Returns a `vscode.Disposable`. |
-| `onDidChangeSelection(listener)` | Fires with `{ range, items, source }` when the range or the data changes. `source` identifies what triggered the change; values emitted include `draw`, `slide`, `resize`, `clear`, `host`, `api`, and `editor`, while `keyboard` remains part of the `RangeChangeSource` type for custom callers. Returns a `vscode.Disposable`. |
+| `onDidChangeSelection(listener)` | Fires with `{ range, items, source, dataId, windowChanged }` when the range or data changes. `windowChanged` is `true` only when the range actually changed (including clear and the reset from loading new data); `dataId` is the dataset id; `source` can be `draw`, `slide`, `resize`, `clear`, `keyboard`, `host`, `api`, `editor`, or `provider`. Returns a `vscode.Disposable`. |
+| `registerDataProvider(provider)` | Registers a provider (`{ id, displayName, canHandle, provideData }`), trimming `id`/`displayName` and keeping registration order. Invalid/duplicate input throws deterministic `Error` messages without changing state. Returns an idempotent `vscode.Disposable`; unregistering keeps displayed data and does not cancel in-flight calls. |
+| `getDataProviders()` | Returns fresh `{ id, displayName }` snapshots in registration order; `[]` after disposal. |
+| `onDidChangeDataProviders(listener)` | Fires synchronously with fresh provider-info snapshots after successful register/unregister. |
+| `showResources(resources, options?)` | Asks a registered provider to turn one or more resources into timeline data. Validates input first; returns `{ status: 'shown', data }`, `{ status: 'unhandled' }`, `{ status: 'cancelled' }`, or `{ status: 'error', message }` and never rejects. Options: `providerId` (exact, case-sensitive; skips `canHandle`) and `reveal` (default `true`, awaited). |
 | `reveal()` | Opens and focuses the Timeline view (`workbench.view.extension.vscodeTimeline`); resolves when done. |
 
-### Example
+### Semantics to rely on
+
+- **Units and overlap:** all API times are numeric seconds; overlap is inclusive of endpoints. Item ranges that are reversed are swapped during normalization, but reversed window input to `setSelection` is rejected.
+- **Subscribe before read:** subscribe to `onDidChangeSelection` first, then read `getSelection()` once; reading before subscribing can miss a change. Filter only when `windowChanged === true`; reset when `range === null`.
+- **Read-only results:** every returned object (`getData()`, event data/items, `ShowResourcesResult.data`) is a shared internal reference except the fresh copies above. Treat returned data as read-only. Provider `items` are normalized; only `start`/`end` are required, `id`/`label`/`lane` default deterministically, and `domain` is preserved or omitted and derived. Provider metadata appears only on provider (`sourceKind: 'provider'`) data.
+- **Listeners:** fan-out uses a snapshot (add/remove during emission is deterministic) and isolates exceptions (a throwing listener is logged as `Timeline API listener failed: <detail>` and does not abort the triggering call).
+- **Provider selection:** `showResources` takes a registration-order snapshot at call start. A string `providerId` must match an exact registered id (unknown id returns `error`); non-string `providerId` and invalid `options` are treated as omitted. Otherwise the first provider whose `canHandle` returns truthy is chosen; failures are logged and skipped.
+- **Last-writer-wins concurrency:** Timeline is a single shared surface. A newer valid `showResources` or `api.setData`, and any host/editor data load, cancels not-yet-applied in-flight `showResources` calls; `setSelection`/`clearSelection` do not. Each `canHandle`/`provideData` receives its own fresh resource-array copy.
+- **Cancellation:** cooperative via `context.cancellationToken`. A provider that ignores it (or hangs in `canHandle`) keeps only its own call pending; newer calls proceed. A superseded/canceled call returns `cancelled` and late results/errors are ignored.
+- **Reveal:** awaited after applying data. Once data is applied the call is non-cancellable: superseding or disposal during reveal still returns `shown`; reveal failure is logged but still `shown`.
+- **Activation caveat:** `showResources` only sees providers in active extensions. A contributing extension should activate and register first (its contributed command does this); generic callers cannot auto-discover inactive providers.
+- **Provider labels:** provider data uses the source subtitle `Extension: <displayName>` (or `Extension data` when the provider metadata is missing/blank) across the webview and status bar.
+- **Format-agnostic core:** Timeline performs no file I/O or format parsing for providers. Provider errors return exact messages (`Provider "<id>" returned invalid timeline data.`, `Provider "<id>" returned no valid timeline items.`, `Timeline data provider "<id>" failed: <detail>`, `Unknown Timeline data provider "<id>"`, `Invalid resources passed to showResources.`).
+- **Post-disposal:** `registerDataProvider` throws `Timeline API has been disposed.`; getters remain readable; `setData`/`clearSelection` are no-ops; `setSelection` returns `false`; `reveal()` resolves as a no-op; `showResources` still validates input first (empty → `unhandled`, malformed → `error`, valid non-empty → `cancelled`).
+- **`followEditorSelection` coexistence:** provider data is left untouched when the active editor selection is empty/unparseable, but a parseable selection can replace provider data while `vscodeTimeline.followEditorSelection` is enabled (an editor load also supersedes in-flight `showResources` calls). Disable the setting or clear the editor selection to isolate provider data.
+
+### Example: filter your own data by the selected window
 
 ```ts
 import * as vscode from 'vscode';
+import type { TimeRange, TimelineApi } from './timelineApiTypes';
 
-interface TimeRange {
-    start: number;
-    end: number;
+const extension = vscode.extensions.getExtension<TimelineApi>('local.vscode-timeline');
+const timeline = await extension?.activate();
+if (!timeline || timeline.apiVersion !== 1) {
+    return;
 }
-
-interface TimelineItem {
-    id: string;
-    label: string;
-    lane: string;
-    start: number;
-    end: number;
-    color?: string;
-    category?: string;
-    sourceLine?: number;
-    sourceUri?: string;
-}
-
-interface TimelineData {
-    id: string;
-    title: string;
-    items: TimelineItem[];
-    domain?: TimeRange;
-    sourceKind: 'sample' | 'selection' | 'api' | 'empty';
-    sourceUri?: string;
-}
-
-type RangeChangeSource =
-    | 'draw'
-    | 'slide'
-    | 'resize'
-    | 'clear'
-    | 'keyboard'
-    | 'host'
-    | 'api'
-    | 'editor';
-
-interface TimelineSelectionEvent {
-    range: TimeRange | null;
-    items: TimelineItem[];
-    source: RangeChangeSource;
-}
-
-interface TimelineApi {
-    setData(data: TimelineData): void;
-    getData(): TimelineData;
-    getSelection(): TimeRange | null;
-    getSelectedItems(): TimelineItem[];
-    clearSelection(): void;
-    onDidChangeData(listener: (data: TimelineData) => void): vscode.Disposable;
-    onDidChangeSelection(listener: (selection: TimelineSelectionEvent) => void): vscode.Disposable;
-    reveal(): Thenable<void>;
-}
-
-async function showBuildTrace(): Promise<void> {
-    const api = (await vscode.extensions
-        .getExtension('local.vscode-timeline')
-        ?.activate()) as TimelineApi | undefined;
-    if (!api) {
+const renderWindow = (range: TimeRange | null): void => {
+    if (range === null) {
+        renderAllRecords();
         return;
     }
+    renderFilteredRecords(
+        records.filter((record) => record.end >= range.start && record.start <= range.end)
+    );
+};
+// Subscribe first, then read the current window once so no change is missed.
+const unsubscribe = timeline.onDidChangeSelection(({ range, windowChanged }) => {
+    if (windowChanged) {
+        renderWindow(range);
+    }
+});
+renderWindow(timeline.getSelection());
+```
 
-    api.setData({
-        id: 'build-trace',
-        title: 'Build Trace',
-        sourceKind: 'api',
-        items: [
-            { id: 'compile', label: 'Compile', lane: 'Build', start: 0, end: 0.8 },
-            {
-                id: 'test',
-                label: 'Test',
-                lane: 'Build',
-                start: 0.8,
-                end: 1.6,
-                color: '#3fa85f'
+### Quick-start: an external GPX provider extension
+
+Timeline does **not** parse GPX and contains no GPX code; the following is an external extension pattern (full skeleton and imports in [docs/extension-api.md](docs/extension-api.md)). The provider extension owns its command/menu and declares `"extensionDependencies": ["local.vscode-timeline"]`; `TimelineDataProvider`, `ContributedTimelineItem`, `TimelineApi`, and the `timeline` handle come from the declarations linked above.
+
+```jsonc
+{
+    "contributes": {
+        "commands": [{ "command": "exampleGpx.showInTimeline", "title": "Show GPX in Timeline" }],
+        "menus": {
+            "explorer/context": [
+                { "command": "exampleGpx.showInTimeline", "when": "resourceExtname == .gpx", "group": "navigation" }
+            ]
+        }
+    },
+    "extensionDependencies": ["local.vscode-timeline"]
+}
+```
+
+```ts
+const provider: TimelineDataProvider = {
+    id: 'example.gpx',
+    displayName: 'GPX tracks',
+    canHandle: (resources) =>
+        resources.length > 0 && resources.every((uri) => uri.path.toLowerCase().endsWith('.gpx')),
+    async provideData(resources, context) {
+        const items: ContributedTimelineItem[] = [];
+        for (const uri of resources) {
+            if (context.cancellationToken.isCancellationRequested) {
+                break;
             }
-        ]
-    });
+            context.log(`Reading ${uri.toString()}`);
+            const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+            // Parse GPX yourself; GPX timestamps become numeric seconds via Date.parse(t) / 1000.
+            items.push(...parseGpxToTimelineItems(text, uri.toString()));
+        }
+        return { title: 'GPX Tracks', items };
+    }
+};
 
-    const subscription = api.onDidChangeSelection(({ range, items, source }) => {
-        console.log('Timeline selection', range, items, source);
-    });
+// On activation, push the disposable into context.subscriptions so it unregisters on deactivate.
+context.subscriptions.push(timeline.registerDataProvider(provider));
 
-    await api.reveal();
-    subscription.dispose();
+// In the GPX extension's own command:
+const result = await timeline.showResources(selectedUris);
+if (result.status === 'error') {
+    void vscode.window.showErrorMessage(result.message);
+} else if (result.status === 'unhandled') {
+    void vscode.window.showWarningMessage('No Timeline provider handled the selected resources.');
 }
 ```
 
@@ -386,11 +346,13 @@ Integration tests drive the webview through internal `vscodeTimeline._test.*` co
 
 ```text
 src/
-  extension.ts       Activation, command registration, API export
+  extension.ts       Activation, command registration, API export, public type re-exports
   adapters/          Selection parsers: timestamp lines, JSON items, adapter interface
-  services/          Trace parser, sample trace, empty timeline, API, data normalization/status text, marker lines
+  services/          Trace parser, sample trace, empty timeline, public API types/adapter/core
+                     (apiTypes.ts, api.ts, timelineApiCore.ts), data-provider registry
+                     (dataProviderRegistry.ts), data normalization/status text, marker lines
   timeline/          Controller, webview view provider, status bar, editor markers, selection sync
-  shared/            Data types, protocol, time/range math, drag interaction logic
+  shared/            Data types, protocol, source labels (sourceLabel.ts), time/range math, drag interaction logic
   webview/           Canvas rendering, interactions, geometry, points list, theming
   test/              Unit tests (unit/) and VS Code integration tests (integration/)
 resources/           timeline.html, timeline.css, timeline-icon.svg
@@ -401,4 +363,4 @@ Per `AGENTS.md`, code changes must be verified with `npm run test`, `npm run tes
 
 ---
 
-Version 0.3.0
+Version 0.7.0

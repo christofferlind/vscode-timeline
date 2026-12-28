@@ -1,90 +1,63 @@
 import * as vscode from 'vscode';
-import type { TimeRange, TimelineData, TimelineItem } from '../shared/timelineTypes.js';
-import type { RangeChangeSource } from '../shared/protocol.js';
-import { TimelineController } from '../timeline/timelineController.js';
-import { normalizeTimelineData } from './dataValidation.js';
+import type { TimelineController } from '../timeline/timelineController.js';
+import { createTimelineApiCore } from './timelineApiCore.js';
+import type { TimelineApiHandle } from './timelineApiCore.js';
 
-export interface TimelineSelectionEvent {
-    range: TimeRange | null;
-    items: TimelineItem[];
-    source: RangeChangeSource;
-}
+export type {
+    TimelineApi,
+    TimelineSelectionEvent,
+    TimelineDataProviderContext,
+    ContributedTimelineItem,
+    ContributedTimelineData,
+    TimelineDataProvider,
+    ShowResourcesOptions,
+    ShowResourcesResult
+} from './apiTypes.js';
 
-export interface TimelineApi {
-    setData(data: TimelineData): void;
-    getData(): TimelineData;
-    getSelection(): TimeRange | null;
-    getSelectedItems(): TimelineItem[];
-    clearSelection(): void;
-    onDidChangeData(listener: (data: TimelineData) => void): vscode.Disposable;
-    onDidChangeSelection(listener: (selection: TimelineSelectionEvent) => void): vscode.Disposable;
-    reveal(): Thenable<void>;
-}
+export type {
+    TimeRange,
+    TimelineData,
+    TimelineItem,
+    TimelineSourceKind,
+    TimelineDataProviderInfo
+} from '../shared/timelineTypes.js';
+
+export type { RangeChangeSource } from '../shared/protocol.js';
+
+export type { TimelineApiHandle };
 
 export interface CreateTimelineApiOptions {
     controller: TimelineController;
     reveal: () => Thenable<void>;
+    log?: (message: string) => void;
 }
 
-export interface TimelineApiHandle {
-    api: TimelineApi;
-    dispose(): void;
+function resolveSafeLogger(options: CreateTimelineApiOptions): (message: string) => void {
+    let log: unknown;
+    try {
+        log = options.log;
+    } catch {
+        return () => {};
+    }
+    if (typeof log !== 'function') {
+        return () => {};
+    }
+    const writer = log as (message: string) => void;
+    return (message: string): void => {
+        try {
+            writer(message);
+        } catch {
+            return;
+        }
+    };
 }
 
 export function createTimelineApi(options: CreateTimelineApiOptions): TimelineApiHandle {
-    const { controller } = options;
-    const dataEmitter = new vscode.EventEmitter<TimelineData>();
-    const selectionEmitter = new vscode.EventEmitter<TimelineSelectionEvent>();
-    const unsubscribe = controller.subscribe((event) => {
-        if (event.dataChanged) {
-            dataEmitter.fire(event.snapshot.data);
-        }
-        if (event.dataChanged || event.rangeChanged) {
-            selectionEmitter.fire({
-                range: event.snapshot.range,
-                items: controller.getSelectedItems(),
-                source: event.source
-            });
-        }
+    const safeLog = resolveSafeLogger(options);
+    return createTimelineApiCore({
+        controller: options.controller,
+        createCancellationSource: () => new vscode.CancellationTokenSource(),
+        reveal: options.reveal,
+        log: safeLog
     });
-
-    const api: TimelineApi = {
-        setData(data: TimelineData): void {
-            const normalized = normalizeTimelineData(
-                { ...data, sourceKind: 'api' },
-                { sourceKind: 'api', title: 'Timeline API' }
-            );
-            controller.setData(normalized, { origin: 'api', notice: null });
-        },
-        getData(): TimelineData {
-            return controller.getData();
-        },
-        getSelection(): TimeRange | null {
-            return controller.getRange();
-        },
-        getSelectedItems(): TimelineItem[] {
-            return controller.getSelectedItems();
-        },
-        clearSelection(): void {
-            controller.clearRange({ origin: 'api', source: 'clear' });
-        },
-        onDidChangeData(listener: (data: TimelineData) => void): vscode.Disposable {
-            return dataEmitter.event(listener);
-        },
-        onDidChangeSelection(listener: (selection: TimelineSelectionEvent) => void): vscode.Disposable {
-            return selectionEmitter.event(listener);
-        },
-        reveal(): Thenable<void> {
-            return options.reveal();
-        }
-    };
-
-    return {
-        api,
-        dispose(): void {
-            unsubscribe();
-            dataEmitter.dispose();
-            selectionEmitter.dispose();
-        }
-    };
 }

@@ -1,6 +1,7 @@
 import type {
     TimeRange,
     TimelineData,
+    TimelineDataProviderInfo,
     TimelineItem,
     TimelineSourceKind
 } from '../shared/timelineTypes.js';
@@ -14,7 +15,13 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 function isSourceKind(value: unknown): value is TimelineSourceKind {
-    return value === 'sample' || value === 'selection' || value === 'api' || value === 'empty';
+    return (
+        value === 'sample' ||
+        value === 'selection' ||
+        value === 'api' ||
+        value === 'empty' ||
+        value === 'provider'
+    );
 }
 
 function nonEmptyString(value: unknown): string | null {
@@ -59,9 +66,28 @@ function resolveDomain(value: unknown): TimeRange | undefined {
     return { start, end };
 }
 
+function resolveProviderInfo(value: unknown): TimelineDataProviderInfo | undefined {
+    if (!isRecord(value)) {
+        return undefined;
+    }
+
+    const id = nonEmptyString(value.id);
+    const displayName = nonEmptyString(value.displayName);
+    if (id === null || displayName === null) {
+        return undefined;
+    }
+
+    return { id, displayName };
+}
+
 export function normalizeTimelineData(
-    input: TimelineData,
-    defaults?: { sourceKind?: TimelineSourceKind; title?: string; sourceUri?: string }
+    input: unknown,
+    defaults?: {
+        sourceKind?: TimelineSourceKind;
+        title?: string;
+        sourceUri?: string;
+        provider?: TimelineDataProviderInfo;
+    }
 ): TimelineData {
     const rawInput: unknown = input;
     const record = isRecord(rawInput) ? rawInput : {};
@@ -78,6 +104,9 @@ export function normalizeTimelineData(
     const id = nonEmptyString(record.id) ?? 'timeline-data';
     const sourceUri = nonEmptyString(record.sourceUri) ?? nonEmptyString(defaultRecord.sourceUri) ?? undefined;
     const domain = resolveDomain(record.domain);
+    const provider = sourceKind === 'provider'
+        ? resolveProviderInfo(record.provider) ?? resolveProviderInfo(defaultRecord.provider)
+        : undefined;
 
     const rawItems: unknown = record.items;
     const entries = Array.isArray(rawItems) ? rawItems : [];
@@ -143,6 +172,9 @@ export function normalizeTimelineData(
     }
     if (sourceUri !== undefined) {
         normalized.sourceUri = sourceUri;
+    }
+    if (provider !== undefined) {
+        normalized.provider = provider;
     }
 
     return normalized;

@@ -119,7 +119,7 @@ suite('protocol isTestPointerEvent', () => {
 
 suite('protocol isRangeChangeSource', () => {
     test('accepts every known range change source', () => {
-        const sources = ['draw', 'slide', 'resize', 'clear', 'keyboard', 'host', 'api', 'editor'];
+        const sources = ['draw', 'slide', 'resize', 'clear', 'keyboard', 'host', 'api', 'editor', 'provider'];
         for (const source of sources) {
             assert.strictEqual(isRangeChangeSource(source), true, `source ${source}`);
         }
@@ -167,7 +167,7 @@ suite('protocol isWebviewToHostMessage', () => {
     });
 
     test('accepts rangeChanged messages with every source and nullable range', () => {
-        const sources = ['draw', 'slide', 'resize', 'clear', 'keyboard', 'host', 'api', 'editor'];
+        const sources = ['draw', 'slide', 'resize', 'clear', 'keyboard', 'host', 'api', 'editor', 'provider'];
         for (const source of sources) {
             assert.strictEqual(
                 isWebviewToHostMessage({ type: 'rangeChanged', range: { start: 0, end: 1 }, source }),
@@ -298,6 +298,36 @@ suite('protocol isWebviewToHostMessage', () => {
             }
         };
         assert.strictEqual(isWebviewToHostMessage({ type: 'testState', requestId: 'req-2', state }), true);
+    });
+
+    test('accepts testState with absent or string sourceLabel', () => {
+        assert.strictEqual(isWebviewToHostMessage({ type: 'testState', requestId: 'req-1', state: sampleState }), true);
+        for (const sourceLabel of ['', 'Timeline', 'Extension: GPX tracks', 'Extension data']) {
+            assert.strictEqual(
+                isWebviewToHostMessage({
+                    type: 'testState',
+                    requestId: 'req-1',
+                    state: { ...sampleState, sourceLabel }
+                }),
+                true,
+                `sourceLabel ${sourceLabel}`
+            );
+        }
+    });
+
+    test('rejects testState with non-string sourceLabel', () => {
+        const invalidLabels: unknown[] = [null, 42, true, {}, ['Timeline'], { label: 'Timeline' }];
+        for (const sourceLabel of invalidLabels) {
+            assert.strictEqual(
+                isWebviewToHostMessage({
+                    type: 'testState',
+                    requestId: 'req-1',
+                    state: { ...sampleState, sourceLabel }
+                }),
+                false,
+                `sourceLabel ${JSON.stringify(sourceLabel)}`
+            );
+        }
     });
 
     test('rejects testState with malformed fields and canvas sizes', () => {
