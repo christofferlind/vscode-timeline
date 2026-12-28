@@ -24,7 +24,7 @@ This extension is designed to run fully offline. End users **MUST** be able to i
 - **MUST** write unit tests for every behavioral change, including edge cases.
 - **MUST** mock external dependencies in tests so they remain fast and isolated.
 - **MUST** keep business logic strictly separated from I/O handling.
-- **MUST** keep files under 600 lines. Run `wc -l <file>` after edits; refactor if exceeded.
+- **MUST** keep files under 600 lines. Run `wc -l <file>` after edits; refactor if exceeded. Plan documents in [`docs/`](docs/) are exempt from this limit.
 - **MUST** bump the `version` field in [`package.json`](package.json:6) for every change, following SemVer: patch for bug fixes, minor for backward-compatible additions, major for breaking changes. **MUST** also update the matching `version` fields in [`package-lock.json`](package-lock.json:3) (the root `version` and the `packages[""].version`) so they stay in sync with `package.json`.
 
 - **MUST** ask the user whether [`CHANGELOG.md`](CHANGELOG.md) should be updated whenever the `version` in [`package.json`](package.json:6) is bumped, before finalizing the change. Only update the changelog after the user confirms; do not bump the version and silently skip or apply the changelog update.
@@ -78,7 +78,7 @@ if (!state) {
 1. Verify the file satisfies every rule in the "Code style" and "Hard rules" sections.
 2. Confirm no statements share a line with `if`/`else`; guard clauses are multi-line.
 3. Run `npm run lint` — zero ESLint errors.
-4. Run `wc -l <file>` — refactor if > 600 lines.
+4. Run `wc -l <file>` — refactor if > 600 lines (plan documents in [`docs/`](docs/) are exempt).
 5. Run `npm run clean:test` — all tests pass.
 
 ## Commands

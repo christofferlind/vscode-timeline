@@ -4,6 +4,21 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
+			"label": "compile-timeline-viewer",
+			"type": "npm",
+			"script": "compile",
+			"problemMatcher": "$tsc",
+			"presentation": {
+				"reveal": "silent",
+				"panel": "shared",
+				"clear": true
+			},
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			}
+		},
+		{
 			"label": "watch-timeline-viewer",
 			"type": "npm",
 			"script": "watch",
@@ -12,10 +27,7 @@
 			"presentation": {
 				"reveal": "never"
 			},
-			"group": {
-				"kind": "build",
-				"isDefault": true
-			}
+			"group": "build"
 		},
 		{
 			"label": "package-vsix",

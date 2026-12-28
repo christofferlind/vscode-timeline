@@ -15,7 +15,7 @@
 			"outFiles": [
 				"${workspaceFolder}/out/**/*.js"
 			],
-			"preLaunchTask": "watch-timeline-viewer"
+			"preLaunchTask": "compile-timeline-viewer"
 		}
 	]
 }
